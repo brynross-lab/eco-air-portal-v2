@@ -656,13 +656,40 @@ App.saveFlag=async function(){
   if(ok){popSheet();changed();}
   else rerender('Couldn\'t save the flag: '+(LAST_SAVE_ERR||'unknown error')+(/permission/i.test(LAST_SAVE_ERR)?'':' Your note is still here, so you can try again.'));
 };
-App.resolveFlag=async function(key,id){
+/* Closing a flag asks how long it took and what material was used (both saved on the flag) */
+App.resolveFlag=function(key,id){
+  var f=((D.lotData[key]||{}).flags||[]).find(function(x){return x.id===id;});
+  if(!f)return showToast('That flag is no longer there.',true);
+  var hit=lotIndex()[key],label=hit?smJobLabel(hit.lot):(D.lotData[key]||{})._siteKey?'Whole site':keyToLabel(key);
+  push({type:'closeFlag',key:key,id:id,f:f,label:label,d:{hours:'',materialsUsed:''}});
+};
+SHEETS.closeFlag=function(e){
+  var quick=['0.5','1','2','4'];
+  return {title:'Close flag',sub:e.label+' · '+flagTypeLabel(e.f.type),body:'<div class="sec"><div class="card" style="padding:10px 12px"><p style="margin:0;font-weight:600">'+h(e.f.text)+'</p>'
+      +(e.f.materials?'<p class="s" style="white-space:pre-wrap">Material listed: '+h(e.f.materials)+'</p>':'')+'</div></div>'
+    +'<div class="sec"><h3>How long did this take you?</h3>'
+      +'<div class="chips" role="group" aria-label="Time" style="margin:8px 0">'+quick.map(function(q){return '<button aria-pressed="'+(e.d.hours===q)+'" onclick="curSheet().d.hours=\''+q+'\';rerender()">'+(q==='0.5'?'½ hr':q+' hr'+(q==='1'?'':'s'))+'</button>';}).join('')+'</div>'
+      +fld('Hours','hours','text','e.g. 1.5')
+    +'</div><div class="sec"><h3>What material did you need?</h3>'
+      +'<label class="field"><textarea placeholder="e.g. 10 ft 6&quot; pipe, 2x 6&quot; elbows, tape. Write None if nothing." oninput="App.setD(\'materialsUsed\',this.value)">'+h(e.d.materialsUsed)+'</textarea></label>'
+      +(e.f.materials&&!e.d.materialsUsed?'<button class="btn ghost mini" onclick="curSheet().d.materialsUsed=curSheet().f.materials;rerender()">Same as listed on the flag</button>':'')
+    +'</div>',
+    foot:'<button class="btn ghost" onclick="App.pop()">Cancel</button><button class="btn" onclick="App.saveCloseFlag()">Close flag</button>'};
+};
+App.saveCloseFlag=async function(){
+  var e=curSheet(),d=e.d,hrs=parseFloat(String(d.hours||'').replace(/[^\d.]/g,''));
+  if(!(hrs>0))return rerender('Enter how long it took, in hours.');
+  var mat=String(d.materialsUsed||'').trim();
+  if(!mat)return rerender('Write the material you used, or None.');
+  if(e.busy)return;e.busy=true;
+  var key=e.key,id=e.id;
   var ok=await save(async function(){
-    var ref=DB.collection('lot_data').doc(key),snap=await ref.get();if(!snap.exists)return;
-    var list=(snap.data().flags||[]).map(function(f){return f.id===id?Object.assign({},f,{resolved:true,resolvedAt:new Date().toISOString(),resolvedBy:meName()}):f;});
+    var ref=DB.collection('lot_data').doc(key),snap=await ref.get();if(!snap.exists)throw new Error('That flag is no longer there.');
+    var list=(snap.data().flags||[]).map(function(f){return f.id===id?Object.assign({},f,{resolved:true,resolvedAt:new Date().toISOString(),resolvedBy:meName(),hoursSpent:Math.round(hrs*100)/100,materialsUsed:mat}):f;});
     await ref.update({flags:list});D.lotData[key]=Object.assign({},snap.data(),{flags:list});
-  },'Flag marked done');
-  if(ok)changed();
+  },'Flag closed');
+  e.busy=false;
+  if(ok){popSheet();changed();}
 };
 
 /* lot details, master lot, unlink, copy from master (admin) */

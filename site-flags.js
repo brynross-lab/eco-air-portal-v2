@@ -7,6 +7,7 @@
 var FLAG_TYPES=[['unfinished','Unfinished work'],['missing_material','Missing material'],['site_change','Site change']];
 function flagTypeLabel(t){var r=FLAG_TYPES.find(function(x){return x[0]===t;});return r?r[1]:'Unfinished work';}
 function siteFlagKey(site){return 'site__'+String(site.key||'').replace(/[^a-zA-Z0-9_-]+/g,'_');}
+function hrsLabel(n){n=parseFloat(n)||0;return n===1?'1 hr':(Math.round(n*100)/100)+' hrs';}
 function chargeOf(f){var c=f.charge||{};return c.status==='charged'?'charged':c.status==='no_charge'?'nocharge':'review';}
 
 /* All flags for a site: every lot on its plans (open and closed plans) plus whole-site flags */
@@ -28,7 +29,7 @@ function filterFlags(list,k){
 }
 function flagTotals(list){
   var t={n:list.length,open:0,charged:0,amount:0,nocharge:0,review:0};
-  list.forEach(function(x){var c=chargeOf(x.f);if(!x.f.resolved)t.open++;t[c]++;if(c==='charged')t.amount+=parseFloat(x.f.charge.amount)||0;});
+  t.hours=0;list.forEach(function(x){var c=chargeOf(x.f);t.hours+=parseFloat(x.f.hoursSpent)||0;if(!x.f.resolved)t.open++;t[c]++;if(c==='charged')t.amount+=parseFloat(x.f.charge.amount)||0;});
   return t;
 }
 
@@ -39,7 +40,7 @@ function siteFlagsTab(site){
   var list=filterFlags(all,k),t=flagTotals(all),admin=isAdm();
   var cnt=function(key){return filterFlags(all,key).length;};
   var html='<div class="strip" style="justify-content:space-between;align-items:center;margin-bottom:10px">'
-    +'<p class="s" style="margin:0">'+pl(t.n,'flag')+' · '+t.open+' open'+(admin?' · <b>'+t.charged+' charged ('+money(t.amount)+')</b> · '+t.nocharge+' no charge · '+t.review+' to review':'')+'</p>'
+    +'<p class="s" style="margin:0">'+pl(t.n,'flag')+' · '+t.open+' open'+(t.hours?' · '+hrsLabel(t.hours)+' spent':'')+(admin?' · <b>'+t.charged+' charged ('+money(t.amount)+')</b> · '+t.nocharge+' no charge · '+t.review+' to review':'')+'</p>'
     +'<span class="strip"><button class="btn ghost mini" onclick="App.siteFlagAdd(R('+reg(site.key)+'))">Add flag</button>'
     +(admin&&all.length?'<button class="btn mini" onclick="App.flagsPDF(R('+reg(site.key)+'))">Print PDF</button>':'')+'</span></div>'
     +'<div class="chips" role="group" aria-label="Show flags" style="margin-bottom:12px">'+flagFilters().map(function(o){return '<button aria-pressed="'+(k===o[0])+'" onclick="App.flagFilter(\''+o[0]+'\')">'+o[1]+' ('+cnt(o[0])+')</button>';}).join('')+'</div>';
@@ -53,6 +54,7 @@ function siteFlagsTab(site){
       +(f.materials?'<p class="s" style="white-space:pre-wrap">Materials: '+h(f.materials)+'</p>':'')
       +(f.photoUrl?'<a href="'+h(f.photoUrl)+'" target="_blank" rel="noopener"><img src="'+h(f.photoUrl)+'" alt="Flag photo" class="fr-photo"></a>':'')
       +'<p class="s">'+h([f.createdBy?'By '+f.createdBy:'',f.resolved?'Done'+(f.resolvedBy?' by '+f.resolvedBy:'')+(f.resolvedAt?' '+fmtDate(f.resolvedAt):''):'Open'].filter(Boolean).join(' · '))+'</p>'
+      +(f.resolved&&(f.hoursSpent||f.materialsUsed)?'<p class="s fr-closed">'+(f.hoursSpent?'<b>'+h(hrsLabel(f.hoursSpent))+'</b>':'')+(f.hoursSpent&&f.materialsUsed?' · ':'')+(f.materialsUsed?'Material used: '+h(f.materialsUsed):'')+'</p>':'')
       +(admin&&(ch.note||c!=='review')?'<p class="s">'+(c==='charged'?'Charged':c==='nocharge'?'No charge':'')+(ch.by?' by '+h(ch.by):'')+(ch.at?' '+h(fmtDate(ch.at)):'')+(ch.note?' · '+h(ch.note):'')+'</p>':'')+'</div>'
       +'<div class="strip fr-acts">'+(admin?chPill+'<button class="btn ghost mini" onclick="App.flagCharge(R('+reg({key:x.key,id:f.id,label:x.label})+'))">'+(c==='review'?'Charge or not':'Change')+'</button>':'')
       +(!f.resolved?'<button class="btn mini" onclick="App.resolveFlag(\''+h(x.key)+'\',\''+h(f.id)+'\')">Mark done</button>':'')
@@ -81,7 +83,8 @@ App.flagCharge=function(ref){
 };
 SHEETS.flagCharge=function(e){
   var opt=function(k,l,sub){return '<button class="lrow choice" aria-pressed="'+(e.d.status===k)+'" onclick="curSheet().d.status=\''+k+'\';rerender()"><span class="lmain"><b>'+l+'</b>'+(sub?'<span class="s">'+sub+'</span>':'')+'</span><span class="chev">'+(e.d.status===k?'✓':'')+'</span></button>';};
-  return {title:'Charge for this flag?',sub:e.ref.label+' · '+flagTypeLabel(e.f.type),body:'<div class="sec"><div class="card" style="padding:10px 12px"><p style="margin:0;font-weight:600">'+h(e.f.text)+'</p>'+(e.f.materials?'<p class="s" style="white-space:pre-wrap">Materials: '+h(e.f.materials)+'</p>':'')+'</div></div>'
+  return {title:'Charge for this flag?',sub:e.ref.label+' · '+flagTypeLabel(e.f.type),body:'<div class="sec"><div class="card" style="padding:10px 12px"><p style="margin:0;font-weight:600">'+h(e.f.text)+'</p>'+(e.f.materials?'<p class="s" style="white-space:pre-wrap">Materials: '+h(e.f.materials)+'</p>':'')
+      +(e.f.hoursSpent?'<p class="s">Took '+h(hrsLabel(e.f.hoursSpent))+(e.f.resolvedBy?' ('+h(e.f.resolvedBy)+')':'')+'</p>':'')+(e.f.materialsUsed?'<p class="s" style="white-space:pre-wrap">Material used: '+h(e.f.materialsUsed)+'</p>':'')+'</div></div>'
     +'<div class="sec"><div class="card">'+opt('charged','Charge')+opt('no_charge','No charge')+opt('','Not decided yet','Shows as To review')+'</div>'
     +(e.d.status==='charged'?'<div style="margin-top:12px">'+fld('Amount ($, before HST)','amount','text','e.g. 250')+'</div>':'')
     +'<div style="margin-top:12px">'+fld('Note (optional)','note','text',e.d.status==='charged'?'e.g. invoice number, who approved it':'e.g. builder\'s mistake, warranty')+'</div></div>',
@@ -123,7 +126,7 @@ App.flagsPDF=async function(siteKey){
     if(first){pdf.setFont('helvetica','normal');pdf.setFontSize(10);pdf.text(site.builder+' - '+site.site+'   |   Printed '+new Date().toLocaleDateString('en-CA',{year:'numeric',month:'short',day:'numeric'}),W-M,50,{align:'right'});}
     y=first?92:58;
   };
-  var cols=[['Date',62],['Lot',88],['Type',84],['Description',282],['Raised by',80],['Status',72],['Charge',W-2*M-668]];
+  var cols=[['Date',62],['Lot',84],['Type',78],['Description',250],['Raised by',70],['Status',64],['Time',46],['Charge',W-2*M-654]];
   var colX=[];var cx=M;cols.forEach(function(c){colX.push(cx);cx+=c[1];});
   var thead=function(){pdf.setFillColor(238,242,239);pdf.rect(M,y-12,W-2*M,18,'F');pdf.setFont('helvetica','bold');pdf.setFontSize(8.5);pdf.setTextColor.apply(pdf,MUT);
     cols.forEach(function(c,i){pdf.text(c[0].toUpperCase(),colX[i]+4,y);});y+=16;};
@@ -135,16 +138,16 @@ App.flagsPDF=async function(siteKey){
   pdf.setFontSize(9);
   list.forEach(function(x,ri){
     var f=x.f,c=chargeOf(f),ch=f.charge||{};
-    var desc=String(f.text||'')+(f.materials?'\nMaterials: '+f.materials:'')+(ch.note?'\nNote: '+ch.note:'')+(f.photoUrl?'\n(photo in portal)':'');
-    var cells=[fmtDate(f.createdAt),x.label,flagTypeLabel(f.type),desc,f.createdBy||'',f.resolved?'Done':'Open',c==='charged'?money(ch.amount):c==='nocharge'?'No charge':'To review'];
+    var desc=String(f.text||'')+(f.materials?'\nMaterials: '+f.materials:'')+(f.materialsUsed?'\nMaterial used: '+f.materialsUsed:'')+(ch.note?'\nNote: '+ch.note:'')+(f.photoUrl?'\n(photo in portal)':'');
+    var cells=[fmtDate(f.createdAt),x.label,flagTypeLabel(f.type),desc,f.createdBy||'',f.resolved?'Done'+(f.resolvedBy?'\n'+f.resolvedBy:''):'Open',f.hoursSpent?hrsLabel(f.hoursSpent):'',c==='charged'?money(ch.amount):c==='nocharge'?'No charge':'To review'];
     pdf.setFont('helvetica','normal');
     var lines=cells.map(function(v,i){return pdf.splitTextToSize(String(v||''),cols[i][1]-8);});
     var rh=Math.max.apply(null,lines.map(function(l){return l.length;}))*11+8;
     if(y+rh>H-40){pdf.addPage();header(false);thead();pdf.setFontSize(9);}
     if(ri%2)pdf.setFillColor(248,250,248),pdf.rect(M,y-10,W-2*M,rh,'F');
     lines.forEach(function(l,i){
-      pdf.setFont('helvetica',i===6&&c==='charged'||i===1?'bold':'normal');
-      pdf.setTextColor.apply(pdf,i===6?(c==='charged'?[22,101,52]:c==='review'?[146,64,14]:MUT):INK);
+      pdf.setFont('helvetica',i===7&&c==='charged'||i===1?'bold':'normal');
+      pdf.setTextColor.apply(pdf,i===7?(c==='charged'?[22,101,52]:c==='review'?[146,64,14]:MUT):INK);
       pdf.text(l,colX[i]+4,y);
     });
     y+=rh;pdf.setDrawColor.apply(pdf,LINE);pdf.line(M,y-10,W-M,y-10);
@@ -153,7 +156,7 @@ App.flagsPDF=async function(siteKey){
   // total
   if(y+30>H-40){pdf.addPage();header(false);}
   pdf.setFont('helvetica','bold');pdf.setFontSize(12);pdf.setTextColor.apply(pdf,INK);
-  pdf.text('Total charged: '+money(t.amount)+' (before HST)',W-M,y+10,{align:'right'});
+  pdf.text((t.hours?'Time spent: '+hrsLabel(t.hours)+'      ':'')+'Total charged: '+money(t.amount)+' (before HST)',W-M,y+10,{align:'right'});
   var n=pdf.internal.getNumberOfPages();for(var p=1;p<=n;p++){pdf.setPage(p);pdf.setFont('helvetica','normal');pdf.setFontSize(8);pdf.setTextColor.apply(pdf,MUT);pdf.text('Eco Air Mechanical  |  '+site.site+' site flags  |  Page '+p+' of '+n,W/2,H-18,{align:'center'});}
   var name=('Site flags - '+site.builder+' - '+site.site+(k!=='all'?' - '+filt[1]:'')).replace(/[\\\/:*?"<>|]+/g,' ')+'.pdf';
   pdf.save(name);showToast('Downloaded '+name);

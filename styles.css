@@ -293,3 +293,19 @@ body.on-map .fab{display:none}
 .site-tile .bar{height:8px}
 .maphint{pointer-events:none}
 .maplegend{pointer-events:none}.maplegend .legend-chips{pointer-events:auto}
+
+/* site flag list */
+.flag.site_change{border-color:#2563eb;background:#eff6ff}
+.flag.site_change .k{color:#1d4ed8}
+.flaglist{display:flex;flex-direction:column;gap:8px}
+.flag-row{background:var(--panel);border:1px solid var(--line);border-left:5px solid #d97706;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.flag-row.missing_material{border-left-color:var(--bad)}
+.flag-row.site_change{border-left-color:#2563eb}
+.flag-row.done{opacity:.78}
+.flag-row .fr-top{display:flex;justify-content:space-between;gap:8px}
+.flag-row .k{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--warn)}
+.flag-row.missing_material .k{color:var(--bad)}
+.flag-row.site_change .k{color:#1d4ed8}
+.flag-row .fr-main p{margin:2px 0 0}
+.fr-photo{max-width:100%;max-height:140px;border-radius:8px;margin-top:6px;display:block}
+.fr-acts{align-items:center;flex-wrap:wrap}

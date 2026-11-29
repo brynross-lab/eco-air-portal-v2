@@ -35,7 +35,7 @@ function buildersFrom(idx){
 }
 function siteReady(site){return site.wos.filter(function(w){return !w._pendingEdit&&w.status!=='invoiced'&&w.status!=='deleted';});}
 function siteFlags(site){
-  var n=0;site.maps.forEach(function(m){(m.lots||[]).forEach(function(l){var ld=D.lotData[smLotKey(m._id,l)];if(ld)n+=(ld.flags||[]).filter(function(f){return !f.resolved;}).length;});});return n;
+  return siteFlagList(site).filter(function(x){return !x.f.resolved;}).length;
 }
 
 /* ───────────────────────── map work orders and lot stage (same rules as the current site map) ───────────────────────── */
@@ -170,6 +170,7 @@ function siteScreen(site){
   if(map)SV.mapId=map._id;
   var tabs=[];if(map){tabs.push(['map','Map']);tabs.push(['lots','Lots']);}
   tabs.push(['wos','Work orders']);tabs.push(['masters','Masters']);tabs.push(['files','Files']);
+  var nOpen=siteFlagList(site).filter(function(x){return !x.f.resolved;}).length;tabs.push(['flags','Flags'+(nOpen?' ('+nOpen+')':'')]);
   if(!SV.tab||!tabs.some(function(t){return t[0]===SV.tab;}))SV.tab=tabs[0][0];
   var html='<button class="crumb" onclick="App.siteBack()">‹ '+h(site.builder)+'</button>'
     +'<div class="hd site-hd"><h1>'+h(site.site)+(map&&map._closed?' <span class="pill">closed</span>':'')+'</h1>'
@@ -180,7 +181,7 @@ function siteScreen(site){
     var ready=siteReady(site),readySum=ready.reduce(function(s,w){return s+woTotal(w);},0);
     if(ready.length)html+='<p class="s" style="margin-top:10px">'+pl(ready.length,'work order')+' ready to invoice, '+money0(readySum)+' before HST.</p>';
   }
-  html+='<div class="blk" style="margin-top:12px">'+({map:siteMapTab,lots:siteLotsTab,wos:siteWOsTab,masters:siteMastersTab,files:siteFilesTab})[SV.tab](site,map)+'</div>';
+  html+='<div class="blk" style="margin-top:12px">'+({map:siteMapTab,lots:siteLotsTab,wos:siteWOsTab,masters:siteMastersTab,files:siteFilesTab,flags:siteFlagsTab})[SV.tab](site,map)+'</div>';
   return html;
 }
 /* Lots assigned to the signed-in person (any task) on this map */
@@ -561,7 +562,7 @@ SHEETS.lot=function(e){
     +(admin&&model?'<button class="btn ghost mini" style="align-self:flex-start" onclick="App.toggleMasterLot()">'+(isMaster?'Stop using as master lot':'Use as master lot for '+h(model))+'</button>':'')+'</div>';
   // flags
   html+='<div class="sec"><div class="sec-h"><h3>Flags</h3><button class="link" onclick="App.addFlag()">Add flag</button></div>'
-    +(flags.length?flags.map(function(x){return '<div class="flag '+h(x.type)+'"><div class="sec-h"><span class="k">'+(x.type==='missing_material'?'Missing material':'Unfinished work')+'</span><button class="btn mini" onclick="App.resolveFlag(\''+h(e.key)+'\',\''+h(x.id)+'\')">Done</button></div><p style="margin-top:4px;font-weight:600">'+h(x.text)+'</p>'
+    +(flags.length?flags.map(function(x){return '<div class="flag '+h(x.type)+'"><div class="sec-h"><span class="k">'+flagTypeLabel(x.type)+'</span><button class="btn mini" onclick="App.resolveFlag(\''+h(e.key)+'\',\''+h(x.id)+'\')">Done</button></div><p style="margin-top:4px;font-weight:600">'+h(x.text)+'</p>'
       +(x.materials?'<p class="s" style="white-space:pre-wrap">Materials: '+h(x.materials)+'</p>':'')+(x.photoUrl?'<a href="'+h(x.photoUrl)+'" target="_blank" rel="noopener"><img src="'+h(x.photoUrl)+'" alt="Flag photo" style="max-width:100%;max-height:160px;border-radius:8px;margin-top:6px;display:block"></a>':'')
       +'<p class="s">'+h([x.createdBy,String(x.createdAt||'').slice(0,10)].filter(Boolean).join(' · '))+'</p></div>';}).join(''):'<p class="s">No open flags.</p>')+'</div>';
   // work orders
@@ -626,16 +627,19 @@ App.taskDone=async function(ti,done){
 /* flags */
 App.addFlag=function(){var e=curSheet();push({type:'addFlag',key:e.key,d:{type:'unfinished',text:'',materials:''}});};
 SHEETS.addFlag=function(e){
-  return {title:'Add flag',body:'<div class="sec"><label class="field">Type<select onchange="App.setD(\'type\',this.value)"><option value="unfinished" '+(e.d.type==='unfinished'?'selected':'')+'>Unfinished work</option><option value="missing_material" '+(e.d.type==='missing_material'?'selected':'')+'>Missing material</option></select></label>'
-    +'<label class="field">Note<textarea placeholder="What needs doing?" oninput="App.setD(\'text\',this.value)">'+h(e.d.text)+'</textarea></label>'
+  var sc=e.d.type==='site_change';
+  return {title:sc?'Add site change':'Add flag',body:'<div class="sec">'
+    +(e.pick?'<label class="field">Lot<select onchange="curSheet().key=this.value">'+'<option value="">Choose a lot…</option>'+e.pick.map(function(o){return '<option value="'+h(o[0])+'"'+(e.key===o[0]?' selected':'')+'>'+h(o[1])+'</option>';}).join('')+'</select></label>':'')
+    +'<label class="field">Type<select onchange="App.setD(\'type\',this.value);rerender()">'+FLAG_TYPES.map(function(t){return '<option value="'+t[0]+'"'+(e.d.type===t[0]?' selected':'')+'>'+t[1]+'</option>';}).join('')+'</select></label>'
+    +'<label class="field">'+(sc?'What changed?':'Note')+'<textarea placeholder="'+(sc?'e.g. Builder moved the furnace to the other side of the basement':'What needs doing?')+'" oninput="App.setD(\'text\',this.value)">'+h(e.d.text)+'</textarea></label>'
     +'<label class="field">Material list (optional)<textarea placeholder="e.g. 6&quot; flex duct x2, filter 16x25" oninput="App.setD(\'materials\',this.value)">'+h(e.d.materials)+'</textarea></label>'
     +'<label class="field">Photo (optional)<input type="file" id="flagPhoto" accept="image/*" capture="environment"></label></div>',
-    foot:'<button class="btn ghost" onclick="App.pop()">Cancel</button><button class="btn" onclick="App.saveFlag()">Save flag</button>'};
+    foot:'<button class="btn ghost" onclick="App.pop()">Cancel</button><button class="btn" onclick="App.saveFlag()">Save '+(sc?'site change':'flag')+'</button>'};
 };
 App.saveFlag=async function(){
   var e=curSheet(),d=e.d;if(!String(d.text||'').trim())return rerender('Add a note describing the problem.');
   if(READ_ONLY){notifyReadOnly();return;}
-  if(!e.key)return rerender('This flag isn\'t linked to a lot. Close it and add the flag from the lot.');
+  if(!e.key)return rerender(e.pick?'Choose the lot, or Whole site.':'This flag isn\'t linked to a lot. Close it and add the flag from the lot.');
   if(e.busy)return;e.busy=true;
   var btn=document.querySelector('.sheet:last-child .sh-foot .btn:not(.ghost)');if(btn){btn.disabled=true;btn.textContent='Saving…';}
   var file=(document.getElementById('flagPhoto')||{}).files;file=file&&file[0];
@@ -644,9 +648,10 @@ App.saveFlag=async function(){
     if(file&&STORAGE){try{var ref=STORAGE.ref('flag_photos/'+e.key+'_'+Date.now()+'_'+file.name.replace(/[^a-zA-Z0-9._-]/g,'_'));var up=await ref.put(file);photoUrl=await up.ref.getDownloadURL();}catch(x){showToast('Photo upload failed. Saving the flag without it.',true);}}
     var flag={id:'flag_'+Date.now(),type:d.type||'unfinished',text:String(d.text).trim(),materials:String(d.materials||'').trim(),photoUrl:photoUrl||'',createdAt:new Date().toISOString(),createdBy:meName()||'',resolved:false};
     // Add to the lot's flag list in one write (no read first), same record shape as the current portal
-    await DB.collection('lot_data').doc(e.key).set({flags:firebase.firestore.FieldValue.arrayUnion(flag)},{merge:true});
-    var cur=D.lotData[e.key]||{};D.lotData[e.key]=Object.assign({},cur,{flags:(cur.flags||[]).concat([flag])});
-  },'Flag added');
+    var extra=(e.site&&e.key===siteFlagKey(e.site))?{_siteKey:e.site.key,builder:e.site.builder,site:e.site.site}:{};   // whole-site flags say which site they belong to
+    await DB.collection('lot_data').doc(e.key).set(Object.assign({flags:firebase.firestore.FieldValue.arrayUnion(flag)},extra),{merge:true});
+    var cur=D.lotData[e.key]||{};D.lotData[e.key]=Object.assign({},cur,extra,{flags:(cur.flags||[]).concat([flag])});
+  },d.type==='site_change'?'Site change added':'Flag added');
   e.busy=false;
   if(ok){popSheet();changed();}
   else rerender('Couldn\'t save the flag: '+(LAST_SAVE_ERR||'unknown error')+(/permission/i.test(LAST_SAVE_ERR)?'':' Your note is still here, so you can try again.'));

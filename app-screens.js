@@ -281,9 +281,9 @@ App.flags=function(){push({type:'flags',live:true});};
 SHEETS.flags=function(){
   var fl=openFlags();
   return {title:'Open flags',body:'<div class="sec">'+(fl.length?fl.map(function(f){
-    var label=f._hit?smJobLabel(f._hit.lot):keyToLabel(f._lotKey);
-    var where=f._hit?[f._hit.map.builder,f._hit.map.site].filter(Boolean).join(' · '):'';
-    return '<div class="flag '+h(f.type)+'"><div class="sec-h"><span class="k">'+(f.type==='missing_material'?'Missing material':'Unfinished work')+'</span><span class="s">'+h(String(f.createdAt||'').slice(0,10))+'</span></div>'
+    var ld0=D.lotData[f._lotKey]||{},label=f._hit?smJobLabel(f._hit.lot):ld0._siteKey?'Whole site':keyToLabel(f._lotKey);
+    var where=f._hit?[f._hit.map.builder,f._hit.map.site].filter(Boolean).join(' · '):[ld0.builder,ld0.site].filter(Boolean).join(' · ');
+    return '<div class="flag '+h(f.type)+'"><div class="sec-h"><span class="k">'+flagTypeLabel(f.type)+'</span><span class="s">'+h(String(f.createdAt||'').slice(0,10))+'</span></div>'
       +'<b>'+h(label)+'</b>'+(where?' <span class="s">'+h(where)+'</span>':'')
       +'<p style="margin-top:4px">'+h(f.text)+'</p>'+(f.materials?'<p class="s" style="white-space:pre-wrap;margin-top:4px">Materials: '+h(f.materials)+'</p>':'')
       +(f.photoUrl?'<a href="'+h(f.photoUrl)+'" target="_blank" rel="noopener"><img src="'+h(f.photoUrl)+'" alt="Flag photo" style="max-width:100%;max-height:160px;border-radius:8px;margin-top:6px;display:block"></a>':'')

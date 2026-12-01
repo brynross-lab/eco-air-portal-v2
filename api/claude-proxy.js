@@ -70,7 +70,7 @@ module.exports = async function handler(req, res) {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
-        'x-api-key': process.env.ANTHROPIC_API_KEY,
+        'x-api-key': String(process.env.ANTHROPIC_API_KEY).trim(),   // ignore a stray space or line break pasted with the key
         'anthropic-version': '2023-06-01'
       },
       body: JSON.stringify({

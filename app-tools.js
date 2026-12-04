@@ -328,7 +328,7 @@ async function autoAssignFromWO(w){
       for(var j=0;j<lots.length;j++){
         if(String(lots[j].num||'').trim()!==lotNum)continue;
         var key=smLotKey(md.id,lots[j]),ls=await DB.collection('lot_data').doc(key).get();
-        var ld=ls.exists?ls.data():{_mapId:md.id,_jobKey:key,tasks:defaultTasks()};if(!ld.tasks)ld.tasks=defaultTasks();
+        var ld=ls.exists?ls.data():{_mapId:md.id,_jobKey:key,tasks:defaultTasks()};ld.tasks=fullTasks(ld.tasks);
         var task=ld.tasks.find(function(x){return x.id===taskId;});
         if(task&&task.status!=='complete'){
           task.assignedTo=inst;task.status='complete';task.completedAt=new Date().toISOString();ld._updatedAt=new Date().toISOString();

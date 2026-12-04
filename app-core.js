@@ -16,7 +16,7 @@ var D = {
 };
 
 var SITE_TASKS = [
-  {id:'rough_in',label:'Rough In'},{id:'measure',label:'Measure'},{id:'basement',label:'Basement'},
+  {id:'cut_vents',label:'Cut Vents'},{id:'rough_in',label:'Rough In'},{id:'measure',label:'Measure'},{id:'basement',label:'Basement'},
   {id:'gas_pipe',label:'Gas Pipe'},{id:'line_sets',label:'Line Sets'},{id:'tie_ins',label:'Tie Ins'},
   {id:'hrv',label:'HRV'},{id:'repairs',label:'Repairs'},{id:'completion',label:'Completion'},{id:'meetings',label:'Meetings'}
 ];
@@ -121,6 +121,17 @@ function smLotKey(mapId,lot){
 }
 function smModelMasterKey(model){return 'model__'+String(model).toLowerCase().replace(/[^a-z0-9]/g,'_').replace(/_+/g,'_').replace(/^_|_$/g,'');}
 function defaultTasks(){return SITE_TASKS.map(function(t){return {id:t.id,label:t.label,assignedTo:'',status:'unassigned'};});}
+// lots saved before a task existed (e.g. Cut Vents) get it added in its place, just above the task that follows it
+function fullTasks(tasks){
+  if(!tasks)return defaultTasks();
+  var out=tasks.slice();
+  SITE_TASKS.forEach(function(t,i){
+    if(out.some(function(x){return x.id===t.id;}))return;
+    var next=SITE_TASKS.slice(i+1).map(function(n){return out.findIndex(function(x){return x.id===n.id;});}).find(function(j){return j>=0;});
+    out.splice(next==null?out.length:next,0,{id:t.id,label:t.label,assignedTo:'',status:'unassigned'});
+  });
+  return out;
+}
 function keyToLabel(k){var p=(String(k).split('__').slice(1).join('__')||String(k));return p.replace(/^B([^_]+)_L/,'Block $1 · Lot ').replace(/_U(.+)$/,' · Unit $1').replace(/^L/,'Lot ').replace(/_/g,' ').trim();}
 
 /* ───────────────────────── toast, activity log ───────────────────────── */

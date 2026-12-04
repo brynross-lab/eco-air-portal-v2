@@ -623,7 +623,7 @@ let BRAND_NAME="ECO AIR";
 let RATES={standard:{rr:21.68,rb:28.82},oneof:{rr:31.76,rb:31.76},custom:{rr:31.76,rb:31.76},hiv:{rr:29.00,rb:31.17}};
 let VEH_PCT=0.035, HIV_VEH_PCT=0.035;
 let ROUGH_RA=[{n:'First Floor R/A',p:21.68,r:1},{n:'Second Floor R/A',p:34.22},{n:'Third Floor R/A',p:65.26},{n:'High Walls',p:3.54},{n:'2nd Floor Single R/A (excess joist)',p:62.06},{n:'3rd Floor Single R/A (excess joist)',p:120.86},{n:'Web Joist Extra 1.5x per R/A',p:10.84}];
-let ROUGH_DU=[{n:'Metal Strips (both sides R/A boot)',p:3.22},{n:'Standard Stack <=7" R/A or S/A',p:32.27,stk:1},{n:'8"-10" R/A or S/A round duct',p:48.41,stk:1},{n:'Horizontal Duct R/A or S/A',p:34.46,stk:1},{n:'Vertical Duct R/A or S/A',p:40.21,stk:1},{n:'Wall Boot',p:5.00},{n:'S/A Holes',p:5.20},{n:'Garage Stacks',p:42.60},{n:'Joist Lining in Garage',p:26.77},{n:'High Walls',p:3.54}];
+let ROUGH_DU=[{n:'Metal Strips (both sides R/A boot)',p:3.22},{n:'Standard Stack <=7" R/A or S/A',p:32.27,stk:1},{n:'8"-10" R/A or S/A round duct',p:48.41,stk:1},{n:'Horizontal Duct R/A or S/A',p:34.46,stk:1},{n:'Vertical Duct R/A or S/A',p:40.21,stk:1},{n:'Wall Boot',p:5.00},{n:'S/A Holes',p:5.20},{n:'Garage Stacks',p:42.60,stk:1},{n:'Joist Lining in Garage',p:26.77}];
 let ROUGH_VL=[{n:'Bath Exhaust (1 Storey)',p:25.27},{n:'Booster Fan',p:32.97},{n:'Lint Trap',p:33.32},{n:'Bath Exhaust (2 Storey)',p:50.54},{n:'Kitchen Exhaust (1 Storey)',p:25.27},{n:'Kitchen Exhaust (2 Storey)',p:50.54},{n:'Dryer Exhaust (1st Floor)',p:25.27},{n:'Dryer Exhaust (2nd Floor)',p:50.54},{n:'Vent Holes',p:5.20},{n:'Vents through Garage',p:28.71}];
 let ROUGH_VR=[{n:'Thimbles / Plates',p:2.66},{n:'Vents over 7"',p:37.91},{n:'HRV 1st Floor',p:31.59},{n:'HRV 2nd Floor',p:38.73},{n:'HRV Holes w/ Sleeve',p:9.62},{n:'Runs off Duct',p:28.82},{n:'Tape Duct Work',p:6.49}];
 let ROUGH_O=[{id:'ro1',n:'Over 9 Feet',s:'10%',pct:10},{id:'ro2',n:'Cover Holes',s:'$9.62',fl:9.62},{id:'ro3',n:'Delivery',s:'$57.97',fl:57.97},{id:'ro4',n:'Tape S/A + R/A',s:'$2.82/run',pr:2.82,stk:true},{id:'ro5',n:'One-Off (×1.5)',s:'×1.5',pct:50}];
@@ -638,9 +638,9 @@ function applyPrices(p){
   if(p.vehPct!=null)VEH_PCT=parseFloat(p.vehPct)/100||0.035;
   if(p.hivVehPct!=null)HIV_VEH_PCT=parseFloat(p.hivVehPct)/100||0.035;
   if(p.rough_ra)ROUGH_RA=p.rough_ra;
-  if(p.rough_du){ROUGH_DU=p.rough_du;
-    if(!ROUGH_DU.find(function(x){return x.n==='High Walls';}))
-      ROUGH_DU.push({n:'High Walls',p:3.54});
+  if(p.rough_du){
+    // High Walls lives under Return Air; drop any copy in Ductwork. Garage stacks count toward the stack/run count.
+    ROUGH_DU=p.rough_du.filter(function(x){return x.n!=='High Walls';}).map(function(x){return /garage stack/i.test(x.n)?Object.assign({},x,{stk:1}):x;});
   }
   if(p.rough_vl){ROUGH_VL=p.rough_vl;
     if(!ROUGH_VL.find(function(x){return x.n==='Booster Fan';}))
@@ -959,6 +959,11 @@ function restore(s){
   var _fn=document.getElementById('fnotes');if(_fn)_fn.value=s.fnotes||'';
   applyRates();
   document.querySelectorAll('.item-row').forEach(row=>{const inp=row.querySelector('input');if(inp){inp.value=0;row.dataset.qty=0;}});
+  // older work orders had a second High Walls line at the end of Ductwork: move that count to Return Air's High Walls
+  if(s.rows&&s.rows.du&&s.rows.du[ROUGH_DU.length]!=null&&!document.getElementById('du'+ROUGH_DU.length)){
+    const hw=ROUGH_RA.findIndex(x=>x.n==='High Walls');
+    if(hw>=0){s=JSON.parse(JSON.stringify(s));s.rows.ra=s.rows.ra||{};s.rows.ra[hw]=(parseInt(s.rows.ra[hw])||0)+(parseInt(s.rows.du[ROUGH_DU.length])||0);delete s.rows.du[ROUGH_DU.length];}
+  }
   Object.entries(s.rows||{}).forEach(([sid,m])=>{Object.entries(m).forEach(([i,q])=>{const row=document.getElementById(sid+i);if(row){row.querySelector('input').value=q;row.dataset.qty=q;}});});
   document.querySelectorAll('.opt-card').forEach(c=>{c.classList.remove('active');c.querySelector('input').checked=false;});
   (s.opts||[]).forEach(id=>{const cb=document.getElementById(id);if(cb){cb.checked=true;document.getElementById('opt'+id)?.classList.add('active');}});

@@ -234,7 +234,7 @@ function siteLotsTabList(site,map){
   if(!lots.length)return '<div class="card"><p class="empty">'+(SV.mine?'No lots assigned to you here.':SV.stage?'No lots at this stage.':'No lots marked on this plan yet.')+'</p></div>';
   return '<div class="card">'+lots.map(function(l){
     var prog=lotProgress(byLot,l,map),st=stageOf(lotStage(byLot,l,map)),key=smLotKey(map._id,l),ld=D.lotData[key]||{};
-    var tasks=ld.tasks||defaultTasks(),done=tasks.filter(function(t){return t.status==='complete'||prog.auto[t.id];}).length;
+    var tasks=fullTasks(ld.tasks),done=tasks.filter(function(t){return t.status==='complete'||prog.auto[t.id];}).length;
     var fl=(ld.flags||[]).filter(function(f){return !f.resolved;}).length;
     return '<div class="lrow"><button class="lmain" onclick="App.openLot(\''+h(map._id)+'\',\''+h(key)+'\')"><span class="top"><b>'+h(smJobLabel(l))+(isMasterLot(map,l)?' ★':'')+'</b>'+(fl?'<span class="pill bad">'+pl(fl,'flag')+'</span>':'')+'</span>'
       +'<span class="strip"><span class="pill"><span class="sw" style="background:'+st.c+'"></span>'+st.label+'</span>'+(l.model?'<span class="s">'+h(l.model)+'</span>':'')+(tasks.length?'<span class="s">'+done+'/'+tasks.length+' tasks</span>':'')+'</span></button><span class="chev">›</span></div>';
@@ -631,7 +631,7 @@ SHEETS.lot=function(e){
   if(!f)return {title:'Lot',body:'<div class="sec"><p class="empty">This lot was removed from the map.</p></div>'};
   var map=f.map,lot=f.lot,admin=isAdm(),byLot=mapWOs(map),wos=lotWOsFrom(byLot,lot);
   var ld=D.lotData[e.key]||{},flags=(ld.flags||[]).filter(function(x){return !x.resolved;});
-  var tasks=ld.tasks||defaultTasks();
+  var tasks=fullTasks(ld.tasks);
   var s0=wos[0]?woSnap(wos[0]):{};
   var builder=map.builder||s0.fb||s0.fbuilder||map.name||'',site=map.site||s0.fp||s0.fsite||'';
   var model=lot.model||s0.fm||s0.fmodel||'';
@@ -703,7 +703,7 @@ App.newWOForLot=function(){var c=lotCtx();if(!c)return;openNewWOForLot(c.map,c.l
 App.openMasterForLot=function(m){var c=lotCtx();if(!c)return;openMasterForLot(m,c.map,c.lot);};
 
 /* lot tasks — same writes as the current portal (lot_data + assignments) */
-function lotDataFor(key,mapId){var ld=D.lotData[key];if(!ld){ld={_mapId:mapId,_jobKey:key,tasks:defaultTasks()};}if(!ld.tasks)ld.tasks=defaultTasks();return JSON.parse(JSON.stringify(ld));}
+function lotDataFor(key,mapId){var ld=D.lotData[key];if(!ld){ld={_mapId:mapId,_jobKey:key,tasks:defaultTasks()};}ld=Object.assign({},ld,{tasks:fullTasks(ld.tasks)});return JSON.parse(JSON.stringify(ld));}
 App.assignTask=async function(ti,name){
   var c=lotCtx();if(!c)return;var key=c.e.key,ld=lotDataFor(key,c.map._id),task=ld.tasks[ti];if(!task)return;
   task.assignedTo=name;task.status=name?'assigned':'unassigned';task.assignedBy=meUser();task.assignedAt=name?new Date().toISOString():'';

@@ -661,7 +661,7 @@ SHEETS.lot=function(e){
   html+='<div class="sec"><div class="sec-h"><h3>Flags</h3><button class="link" onclick="App.addFlag()">Add flag</button></div>'
     +(flags.length?flags.map(function(x){return '<div class="flag '+h(x.type)+'"><div class="sec-h"><span class="k">'+flagTypeLabel(x.type)+'</span><button class="btn mini" onclick="App.resolveFlag(\''+h(e.key)+'\',\''+h(x.id)+'\')">Done</button></div><p style="margin-top:4px;font-weight:600">'+h(x.text)+'</p>'
       +(x.materials?'<p class="s" style="white-space:pre-wrap">Materials: '+h(x.materials)+'</p>':'')+(x.photoUrl?'<a href="'+h(x.photoUrl)+'" target="_blank" rel="noopener"><img src="'+h(x.photoUrl)+'" alt="Flag photo" style="max-width:100%;max-height:160px;border-radius:8px;margin-top:6px;display:block"></a>':'')
-      +'<p class="s">'+h([x.createdBy,String(x.createdAt||'').slice(0,10)].filter(Boolean).join(' · '))+'</p></div>';}).join(''):'<p class="s">No open flags.</p>')+'</div>';
+      +'<p class="s">'+h([x.createdBy,String(x.createdAt||'').slice(0,10)].filter(Boolean).join(' · '))+'</p>'+flagAssignHTML(e.key,x)+'</div>';}).join(''):'<p class="s">No open flags.</p>')+'</div>';
   // work orders
   html+='<div class="sec"><div class="sec-h"><h3>Work orders</h3><button class="link" onclick="App.newWOForLot()">New work order</button></div>'
     +tplWOs.map(function(w){return '<div class="card tpl" style="padding:10px 12px"><div class="sec-h"><b>'+h(woTypeLabel(w))+'</b><span class="pill ok">From master lot</span></div><p class="s">'+h([woInstaller(w),fmtDay(woDate(w)),woTotal(w)?money(woTotal(w)):''].filter(Boolean).join(' · '))+'</p>'
@@ -730,6 +730,7 @@ SHEETS.addFlag=function(e){
     +'<label class="field">Type<select onchange="App.setD(\'type\',this.value);rerender()">'+FLAG_TYPES.map(function(t){return '<option value="'+t[0]+'"'+(e.d.type===t[0]?' selected':'')+'>'+t[1]+'</option>';}).join('')+'</select></label>'
     +'<label class="field">'+(sc?'What changed?':'Note')+'<textarea placeholder="'+(sc?'e.g. Builder moved the furnace to the other side of the basement':'What needs doing?')+'" oninput="App.setD(\'text\',this.value)">'+h(e.d.text)+'</textarea></label>'
     +'<label class="field">Material list (optional)<textarea placeholder="e.g. 6&quot; flex duct x2, filter 16x25" oninput="App.setD(\'materials\',this.value)">'+h(e.d.materials)+'</textarea></label>'
+    +(isAdm()?'<label class="field">Assign to (optional)<select onchange="App.setD(\'assignedTo\',this.value)"><option value="">Nobody yet</option>'+staffNamesForPicker().map(function(n){return '<option'+(e.d.assignedTo===n?' selected':'')+'>'+h(n)+'</option>';}).join('')+'</select></label>':'')
     +'<label class="field">Photo (optional)<input type="file" id="flagPhoto" accept="image/*" capture="environment"></label></div>',
     foot:'<button class="btn ghost" onclick="App.pop()">Cancel</button><button class="btn" onclick="App.saveFlag()">Save '+(sc?'site change':'flag')+'</button>'};
 };
@@ -743,7 +744,7 @@ App.saveFlag=async function(){
   var ok=await save(async function(){
     var photoUrl='';
     if(file&&STORAGE){try{var ref=STORAGE.ref('flag_photos/'+e.key+'_'+Date.now()+'_'+file.name.replace(/[^a-zA-Z0-9._-]/g,'_'));var up=await ref.put(file);photoUrl=await up.ref.getDownloadURL();}catch(x){showToast('Photo upload failed. Saving the flag without it.',true);}}
-    var flag={id:'flag_'+Date.now(),type:d.type||'unfinished',text:String(d.text).trim(),materials:String(d.materials||'').trim(),photoUrl:photoUrl||'',createdAt:new Date().toISOString(),createdBy:meName()||'',resolved:false};
+    var flag={id:'flag_'+Date.now(),type:d.type||'unfinished',text:String(d.text).trim(),materials:String(d.materials||'').trim(),photoUrl:photoUrl||'',createdAt:new Date().toISOString(),createdBy:meName()||'',resolved:false};if(d.assignedTo){flag.assignedTo=d.assignedTo;flag.assignedBy=meName();flag.assignedAt=flag.createdAt;}
     // Add to the lot's flag list in one write (no read first), same record shape as the current portal
     var extra=(e.site&&e.key===siteFlagKey(e.site))?{_siteKey:e.site.key,builder:e.site.builder,site:e.site.site}:{};   // whole-site flags say which site they belong to
     await DB.collection('lot_data').doc(e.key).set(Object.assign({flags:firebase.firestore.FieldValue.arrayUnion(flag)},extra),{merge:true});
@@ -754,6 +755,22 @@ App.saveFlag=async function(){
   else rerender('Couldn\'t save the flag: '+(LAST_SAVE_ERR||'unknown error')+(/permission/i.test(LAST_SAVE_ERR)?'':' Your note is still here, so you can try again.'));
 };
 /* Closing a flag asks how long it took and what material was used (both saved on the flag) */
+// who a flag is for: admins pick from staff, everyone else just sees the name
+function flagAssignHTML(key,f){
+  if(f.resolved)return '';
+  if(!isAdm())return f.assignedTo?'<p class="s" style="margin-top:6px"><span class="pill'+(lc(f.assignedTo)===lc(meName())?' info':'')+'">For '+h(f.assignedTo)+'</span></p>':'';
+  return '<label class="field" style="margin-top:8px">Assigned to<select onchange="App.assignFlag(R('+reg({key:key,id:f.id})+'),this.value)"><option value="">Nobody</option>'
+    +staffNamesForPicker().map(function(n){return '<option'+(f.assignedTo===n?' selected':'')+'>'+h(n)+'</option>';}).join('')+'</select></label>';
+}
+App.assignFlag=async function(t,name){
+  if(READ_ONLY){notifyReadOnly();return;}
+  var ok=await save(async function(){
+    var ref=DB.collection('lot_data').doc(t.key),snap=await ref.get();if(!snap.exists)throw new Error('That flag is no longer there.');
+    var list=(snap.data().flags||[]).map(function(f){if(f.id!==t.id)return f;var n=Object.assign({},f,{assignedTo:name||'',assignedBy:meName(),assignedAt:new Date().toISOString()});return n;});
+    await ref.update({flags:list});D.lotData[t.key]=Object.assign({},snap.data(),{flags:list});
+  },name?'Flag assigned to '+name:'Flag unassigned');
+  if(ok)changed();
+};
 App.resolveFlag=function(key,id){
   var f=((D.lotData[key]||{}).flags||[]).find(function(x){return x.id===id;});
   if(!f)return showToast('That flag is no longer there.',true);

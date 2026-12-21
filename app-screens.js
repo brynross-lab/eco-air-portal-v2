@@ -130,6 +130,7 @@ SCREENS.home = function(){
   var html='<p class="date">'+new Date().toLocaleDateString('en-CA',{weekday:'long',month:'long',day:'numeric'})+'</p><h1>'+h(greet+(first?', '+first:''))+'</h1>';
   html+=searchBar();
   if(!D.loaded&&!D.wos.length)return html+'<div class="blk"><div class="card"><p class="empty">Loading your work…</p></div></div>';
+  if(!isAdm())return html+staffHome();
   // the site maps come first: most of the day starts from a lot on a plan
   if(typeof homeSites==='function')html+=homeSites();
 
@@ -188,6 +189,45 @@ SCREENS.home = function(){
   }
   return html;
 };
+
+/* Staff home, top to bottom: flags for me (only when there are some), my assigned work,
+   my finished work that hasn't been billed, then today's schedule and the site maps. */
+function myFlags(){var me=lc(meName());return me?openFlags().filter(function(f){return lc(f.assignedTo)===me;}):[];}
+function staffHome(){
+  var html='',fl=myFlags();
+  if(fl.length){
+    html+='<div class="blk"><h2>Flags for you <span class="pill bad">'+fl.length+'</span></h2><div class="card">'+fl.map(function(f){
+      var ld0=D.lotData[f._lotKey]||{},label=f._hit?smJobLabel(f._hit.lot):ld0._siteKey?'Whole site':keyToLabel(f._lotKey);
+      var where=f._hit?[f._hit.map.builder,f._hit.map.site].filter(Boolean).join(' · '):[ld0.builder,ld0.site].filter(Boolean).join(' · ');
+      return '<div class="lrow"><button class="lmain" onclick="'+(f._hit?'App.openLotByKey(\''+h(f._lotKey)+'\')':'App.flags()')+'"><span class="top"><b>'+h(label)+'</b><span class="pill bad">'+h(flagTypeLabel(f.type))+'</span></span>'
+        +'<span class="s">'+h(where)+'</span><span class="s" style="color:var(--ink)">'+h(f.text)+'</span></button>'
+        +'<button class="btn mini" onclick="App.resolveFlag(\''+h(f._lotKey)+'\',\''+h(f.id)+'\')">Done</button></div>';
+    }).join('')+'</div></div>';
+  }
+  var groups=groupAssignments(validAssignments());
+  html+='<div class="blk"><h2>My work</h2><div class="card">'
+    +(groups.length?groups.slice(0,10).map(function(g){
+      var label=g.hit?smJobLabel(g.hit.lot):keyToLabel(g.key);
+      var where=[g.builder,g.hit?g.hit.map.site:g.site].filter(Boolean).join(' · ');
+      return '<div class="lrow"><button class="lmain" onclick="App.openLotByKey(\''+h(g.key)+'\')"><span class="top"><b>'+h(label)+'</b></span><span class="s">'+h(where)+'</span><span class="s">'+h(g.tasks.map(function(a){return a._taskLabel;}).join(', '))+'</span></button><span class="chev">›</span></div>';
+    }).join('')+(groups.length>10?'<div class="lrow"><button class="lmain" onclick="App.assigned()"><b>See all '+groups.length+'</b></button><span class="chev">›</span></div>':'')
+    :'<p class="empty">No lot tasks assigned to you.</p>')+'</div></div>';
+  var ready=readyToInvoice(),sum=ready.reduce(function(s,w){return s+woTotal(w);},0);
+  html+='<div class="blk"><div class="blk-h"><h2>Done, not billed yet</h2>'+(ready.length?'<b class="num">'+money0(sum)+'</b>':'')+'</div><div class="card">'
+    +(ready.length?ready.slice(0,10).map(function(w){
+      return '<div class="lrow"><button class="lmain" onclick="openWOInTool(R('+reg(w)+'))"><span class="top"><b>'+h(woLotLabel(w)||getS(w)||'Work order')+'</b><b class="amt">'+money(woTotal(w))+'</b></span><span class="s">'+h([getB(w),getS(w)].filter(Boolean).join(' · '))+'</span><span class="s">'+h([woTypeLabel(w),fmtDate(woDate(w))].filter(Boolean).join(' · '))+'</span></button></div>';
+    }).join('')+(ready.length>10?'<p class="s" style="padding:10px 14px">And '+pl(ready.length-10,'more')+'.</p>':'')
+      +'<div class="lrow" style="padding:10px 14px"><button class="btn wide" onclick="App.openInvoice()">Create invoice</button></div>'
+    :'<p class="empty">Nothing waiting to be billed.</p>')+'</div></div>';
+  var myEdits=pendingEdits().filter(function(w){return w._owner===meUser();});
+  if(myEdits.length)html+='<div class="blk"><div class="card"><div class="lrow"><span class="dot"></span><button class="lmain" onclick="App.myEdits()"><b>'+h(pl(myEdits.length,'edit')+' waiting for approval')+'</b><span class="s">An admin will review your changes</span></button><span class="chev">›</span></div></div></div>';
+  var t=todayISO();
+  var jobs=D.jobs.filter(function(j){return j.scheduledDate===t&&jobVisible(j);});
+  if(jobs.length)html+='<div class="blk"><div class="blk-h"><h2>Today</h2><button class="link" onclick="App.tab(\'schedule\')">Schedule</button></div><div class="card">'+jobs.map(function(j){
+    return '<div class="lrow"><button class="lmain" onclick="App.editJob(\''+h(j.id)+'\')"><span class="top"><b>'+h(j.title||'Job')+'</b></span><span class="s">'+h(j.clientName||'')+'</span></button><span class="chev">›</span></div>';}).join('')+'</div></div>';
+  if(typeof homeSites==='function')html+=homeSites();
+  return html;
+}
 
 /* ───────────────────────── Schedule ───────────────────────── */
 var SCHED={date:todayISO(),who:null};
@@ -287,6 +327,7 @@ SHEETS.flags=function(){
       +'<b>'+h(label)+'</b>'+(where?' <span class="s">'+h(where)+'</span>':'')
       +'<p style="margin-top:4px">'+h(f.text)+'</p>'+(f.materials?'<p class="s" style="white-space:pre-wrap;margin-top:4px">Materials: '+h(f.materials)+'</p>':'')
       +(f.photoUrl?'<a href="'+h(f.photoUrl)+'" target="_blank" rel="noopener"><img src="'+h(f.photoUrl)+'" alt="Flag photo" style="max-width:100%;max-height:160px;border-radius:8px;margin-top:6px;display:block"></a>':'')
+      +flagAssignHTML(f._lotKey,f)
       +'<div class="strip" style="margin-top:10px">'+(f._hit?'<button class="btn ghost mini" onclick="App.openLotByKey(\''+h(f._lotKey)+'\')">Open lot</button>':'')
       +'<button class="btn mini" onclick="App.resolveFlag(\''+h(f._lotKey)+'\',\''+h(f.id)+'\')">Mark done</button></div></div>';
   }).join('<div style="height:8px"></div>'):'<p class="empty">No open flags. All clear.</p>')+'</div>'};

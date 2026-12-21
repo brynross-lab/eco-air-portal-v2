@@ -56,6 +56,7 @@ function siteFlagsTab(site){
       +'<p class="s">'+h([f.createdBy?'By '+f.createdBy:'',f.resolved?'Done'+(f.resolvedBy?' by '+f.resolvedBy:'')+(f.resolvedAt?' '+fmtDate(f.resolvedAt):''):'Open'].filter(Boolean).join(' · '))+'</p>'
       +(f.resolved&&(f.hoursSpent||f.materialsUsed)?'<p class="s fr-closed">'+(f.hoursSpent?'<b>'+h(hrsLabel(f.hoursSpent))+'</b>':'')+(f.hoursSpent&&f.materialsUsed?' · ':'')+(f.materialsUsed?'Material used: '+h(f.materialsUsed):'')+'</p>':'')
       +(admin&&(ch.note||c!=='review')?'<p class="s">'+(c==='charged'?'Charged':c==='nocharge'?'No charge':'')+(ch.by?' by '+h(ch.by):'')+(ch.at?' '+h(fmtDate(ch.at)):'')+(ch.note?' · '+h(ch.note):'')+'</p>':'')+'</div>'
+      +flagAssignHTML(x.key,f)
       +'<div class="strip fr-acts">'+(admin?chPill+'<button class="btn ghost mini" onclick="App.flagCharge(R('+reg({key:x.key,id:f.id,label:x.label})+'))">'+(c==='review'?'Charge or not':'Change')+'</button>':'')
       +(!f.resolved?'<button class="btn mini" onclick="App.resolveFlag(\''+h(x.key)+'\',\''+h(f.id)+'\')">Mark done</button>':'')
       +(x.map?'<button class="btn ghost mini" onclick="App.openLot(\''+h(x.map._id)+'\',\''+h(x.key)+'\')">Open lot</button>':'')+'</div></div>';

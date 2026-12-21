@@ -299,6 +299,22 @@ App.closeSite=async function(id){
   var ok=await ask('Close this site?','It moves out of Active sites. You can still find it under its builder.',[{label:'Cancel',value:false,style:'ghost'},{label:'Close site',value:true}]);if(!ok)return;
   if(await save(function(){return DB.collection('site_maps').doc(id).update({_closed:true,_closedAt:new Date().toISOString()});},'Site closed')){var m=D.maps.find(function(x){return x._id===id;});if(m)m._closed=true;changed();}
 };
+App.masterActions=function(x){push({type:'masterActions',m:x.m,k:x.k});};
+SHEETS.masterActions=function(e){
+  var m=e.m,t=masterType(m),ml=String(masterLot(m)).trim();
+  return {title:(t?t.label:'Master')+' master',sub:[masterKey(m)||(ml?'Lot '+ml:''),m._savedAt?'Saved '+fmtDate(m._savedAt):''].filter(Boolean).join(' · '),
+    body:'<div class="sec acts-list">'
+      +'<button class="btn wide" onclick="App.pop();App.openMasterForLot(R('+reg(m)+'))">Open master</button>'
+      +'<button class="btn ghost wide" onclick="App.pop();App.kirinPDF(R('+reg(m)+'),R('+reg(e.k)+'))">Download Kirin Air PDF</button>'
+      +(isAdm()?'<button class="btn danger wide" onclick="App.pop();App.removeMaster(\''+h(m.id||masterKey(m))+'\')">Remove master</button>':'')+'</div>'};
+};
+App.docActions=function(d){push({type:'docActions',d:d});};
+SHEETS.docActions=function(e){
+  var d=e.d;
+  return {title:d.label||d.fileName||'Document',sub:[d.type,fmtDate(d.uploadedAt),d.uploadedBy].filter(Boolean).join(' · '),
+    body:'<div class="sec acts-list"><a class="btn wide" href="'+h(d.url)+'" target="_blank" rel="noopener">Open document</a>'
+      +'<button class="btn danger wide" onclick="App.pop();App.removeDoc(\''+h(d._id)+'\')">Remove document</button></div>'};
+};
 App.removeMaster=async function(id){
   var ok=await ask('Remove this master?','It\'s marked deleted and stops appearing for everyone.',[{label:'Cancel',value:false,style:'ghost'},{label:'Remove',value:true,style:'danger'}]);if(!ok)return;
   await save(function(){return DB.collection('saved_masters').doc(String(id).replace(/[/.]/g,'_')).update({_deleted:true,_deletedAt:new Date().toISOString()});},'Master removed');
@@ -668,20 +684,43 @@ SHEETS.lot=function(e){
       +'<button class="btn mini" style="margin-top:8px" onclick="App.copyFromMaster(R('+reg(w)+'))">Copy to this lot</button></div>';}).join('')
     +(wos.length?'<div class="card">'+wos.map(function(w){var ws=woStatus(w);return '<div class="lrow"><button class="lmain" onclick="openWOInTool(R('+reg(w)+'))"><span class="top"><b>'+h(woTypeLabel(w))+'</b>'+(woTotal(w)?'<b class="amt">'+money(woTotal(w))+'</b>':'')+'</span><span class="s">'+h([w.masterNum||w.jobNum,woInstaller(w),fmtDay(woDate(w))].filter(Boolean).join(' · '))+'</span><span class="pill '+ws[0]+'">'+ws[1]+'</span></button>'
       +(admin?'<button class="btn ghost mini" onclick="App.unlinkWO(\''+h(docId(w))+'\')">Unlink</button>':'<span class="chev">›</span>')+'</div>';}).join('')+'</div>':(tplWOs.length?'':'<p class="s">No work order for this lot yet.</p>'))+'</div>';
-  // masters
+  // masters: the newest one of each kind (basement, rough-in, each custom), this lot's own first,
+  // then the master lot's; everything else for the model sits behind "Show all"
   if(model){
-    var showTpl=!isMaster&&!ownMasters.length;
-    html+='<div class="sec"><h3>Masters for '+h(model)+'</h3>'+(masters.length?'<div class="card">'+masters.map(function(m){
-      var ref=mm&&mm.masterKey===masterKey(m);
-      return '<div class="lrow"><button class="lmain" onclick="App.openMasterForLot(R('+reg(m)+'))"><span class="top"><b>'+h(masterKey(m))+'</b>'+masterTypePill(m)+(showTpl?'<span class="pill ok">From master lot</span>':ref?'<span class="pill ok">Reference</span>':'')+'</span><span class="s">'+h(m._savedAt?'Saved '+fmtDate(m._savedAt):'')+'</span></button>'
-        +'<button class="btn ghost mini" title="Download on Kirin Air\'s form for this lot" onclick="App.kirinPDF(R('+reg(m)+'),R('+reg({flot:String(lot.num||''),fsite:site,fname:builder})+'))">Kirin PDF</button>'
-        +(admin?'<button class="btn ghost mini" onclick="App.removeMaster(\''+h(m.id||masterKey(m))+'\')">Remove</button>':'<span class="chev">›</span>')+'</div>';
-    }).join('')+'</div>':'<p class="s">No masters saved for model '+h(model)+' yet.</p>')+'</div>';
+    var curLot=String(lot.num||'').trim();
+    var mKind=function(m){var t=masterType(m);return !t?'none':(t.key==='basement'||t.key==='rough')?t.key:'custom:'+lc(t.label);};
+    var mRank=function(m){var ml=String(masterLot(m)).trim();return ml&&ml===curLot?0:(mm&&mm.masterKey===masterKey(m))?1:2;};
+    var mSorted=masters.slice().sort(function(a,b){return mRank(a)-mRank(b)||String(b._savedAt||'').localeCompare(String(a._savedAt||''));});
+    var topM={},order=[];mSorted.forEach(function(m){var k=mKind(m);if(!topM[k]){topM[k]=m;order.push(k);}});
+    var kOrder=function(k){return k==='basement'?0:k==='rough'?1:k==='none'?3:2;};
+    var primary=order.sort(function(a,b){return kOrder(a)-kOrder(b);}).map(function(k){return topM[k];});
+    var restM=masters.filter(function(m){return primary.indexOf(m)<0;}).sort(function(a,b){return String(b._savedAt||'').localeCompare(String(a._savedAt||''));});
+    var kctx={flot:curLot,fsite:site,fname:builder};
+    var mRow=function(m){
+      var t=masterType(m),ml=String(masterLot(m)).trim(),r=mRank(m);
+      var where=r===0?'This lot':r===1?'Master lot'+(ml?' · Lot '+ml:''):(ml?'Lot '+ml:'');
+      return '<div class="lrow"><button class="lmain" onclick="App.openMasterForLot(R('+reg(m)+'))"><span class="top"><b>'+h(t?t.label:'Master')+'</b>'+(r<2?'<span class="pill '+(r===0?'info':'ok')+'">'+h(r===0?'This lot':'Master lot')+'</span>':'')+'</span>'
+        +'<span class="s">'+h([r===1&&ml?'Lot '+ml:r===2?where:'',m._savedAt?'Saved '+fmtDate(m._savedAt):''].filter(Boolean).join(' · '))+'</span></button>'
+        +'<button class="btn ghost mini more" aria-label="More for this master" onclick="App.masterActions(R('+reg({m:m,k:kctx})+'))">⋯</button></div>';
+    };
+    html+='<div class="sec"><div class="sec-h"><h3>Masters</h3><span class="s">'+h(model)+'</span></div>'+(masters.length?'<div class="card">'+primary.map(mRow).join('')
+      +(restM.length?(e.allMasters?restM.map(mRow).join(''):'')+'<div class="lrow"><button class="lmain showmore" onclick="curSheet().allMasters=!curSheet().allMasters;rerender()"><b>'+(e.allMasters?'Show fewer':'Show all '+masters.length+' masters')+'</b></button></div>':'')
+      +'</div>':'<p class="s">No masters saved for model '+h(model)+' yet.</p>')+'</div>';
   }
-  // documents
+  // documents: the newest of each document type first, older ones behind "Show older"
   var dctx=reg({builder:builder,site:site,lot:String(lot.num||''),mapId:map._id});
+  var dTime=function(d){return String(d.uploadedAt&&d.uploadedAt.toDate?d.uploadedAt.toDate().toISOString():d.uploadedAt||d._savedAt||'');};
+  var allDocs=docs.concat(tplDocs.map(function(d){return Object.assign({},d,{_fromMaster:true});})).sort(function(a,b){return dTime(b).localeCompare(dTime(a));});
+  var topD={},primD=[];allDocs.forEach(function(d){var k=lc(d.type||'Other');if(!topD[k]){topD[k]=1;primD.push(d);}});
+  var restD=allDocs.filter(function(d){return primD.indexOf(d)<0;});
+  var dRow=function(d){
+    return '<div class="lrow"><a class="lmain" href="'+h(d.url)+'" target="_blank" rel="noopener"><span class="top"><b>'+h(d.label||d.fileName)+'</b>'+(d._fromMaster?'<span class="pill ok">Master lot</span>':'')+'</span>'
+      +'<span class="s">'+h([d.type,fmtDate(d.uploadedAt)].filter(Boolean).join(' · '))+'</span></a>'
+      +(admin&&!d._fromMaster?'<button class="btn ghost mini more" aria-label="More for this document" onclick="App.docActions(R('+reg(d)+'))">⋯</button>':'<span class="chev">↗</span>')+'</div>';};
   html+='<div class="sec droppable"'+(admin?dropAttrs('App.dropToLot(event,R('+dctx+'))'):'')+'><div class="sec-h"><h3>Documents</h3>'+(admin?'<button class="link" onclick="App.uploadDoc(R('+dctx+'))">Upload</button>':'')+'</div>'+(admin?'<p class="s drophint">Drag files here to upload them to this lot.</p>':'')
-    +(tplDocs.length||docs.length?'<div class="card">'+tplDocs.map(function(d){return '<div class="lrow"><a class="lmain" href="'+h(d.url)+'" target="_blank" rel="noopener"><span class="top"><b>'+h(d.label||d.fileName)+'</b><span class="pill ok">From master lot</span></span><span class="s">'+h(d.type)+'</span></a></div>';}).join('')+docs.map(docRow).join('')+'</div>':'<p class="s">No documents for this lot.</p>')+'</div>';
+    +(allDocs.length?'<div class="card">'+primD.map(dRow).join('')
+      +(restD.length?(e.allDocs?restD.map(dRow).join(''):'')+'<div class="lrow"><button class="lmain showmore" onclick="curSheet().allDocs=!curSheet().allDocs;rerender()"><b>'+(e.allDocs?'Show fewer':'Show '+pl(restD.length,'older document'))+'</b></button></div>':'')
+      +'</div>':'<p class="s">No documents for this lot.</p>')+'</div>';
   // tasks
   var done=tasks.filter(function(t){return t.status==='complete'||prog.auto[t.id];}).length;
   var me=meName(),names=staffNamesForPicker();

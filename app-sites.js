@@ -425,7 +425,7 @@ function mountMap(wrap,map){
   var cw=wrap.clientWidth||600;
   if(wrap.classList.contains('big')){
     // fill the screen from the top of the map to just above the tab bar, so the plan is the page
-    var top=wrap.getBoundingClientRect().top+window.scrollY,nav=(document.getElementById('tabs')||{}).offsetHeight||0;
+    var top=wrap.getBoundingClientRect().top+window.scrollY,nav=window.innerWidth>=1100?0:(document.getElementById('tabs')||{}).offsetHeight||0;  // the side bar on desktop takes no height
     var avail=window.innerHeight-Math.min(top,window.innerHeight*0.45)-nav-16;
     wrap.style.height=Math.round(Math.max(320,Math.min(avail,window.innerWidth>=900?Math.max(520,window.innerHeight*0.78):9999)))+'px';
   }else wrap.style.height=Math.max(240,Math.min(Math.round(cw*H/W)+2,Math.round(window.innerHeight*0.64)))+'px';

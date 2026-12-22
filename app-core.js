@@ -294,6 +294,7 @@ function renderScreen(keepScroll){
   var y=window.scrollY;
   var fn=SCREENS[TAB];
   el.innerHTML=fn?fn():'';
+  document.body.dataset.tab=TAB;
   renderTabs();
   if(keepScroll!==false)window.scrollTo(0,y);
   if(typeof afterScreenRender==='function')afterScreenRender();

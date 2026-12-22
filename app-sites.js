@@ -9,8 +9,8 @@ var STAGES=[
 ];
 var MASTER_FILL={fill:'rgba(234,179,8,0.38)',stroke:'#ca8a04'};
 var SV={tab:null,mapId:null,stage:null,q:'',sel:null,mine:false};   // site view state (sel = lot key shown in the quick card)
-var MAPV={mapId:null,z:1,x:0,y:0,edit:false,fit:true,shape:'box',poly:[],reshape:null};
-try{MAPV.shape=localStorage.getItem('ea_lotshape')==='corners'?'corners':'box';}catch(e){}  // map viewer state
+var MAPV={mapId:null,z:1,x:0,y:0,edit:false,fit:true,shape:'box',poly:[],reshape:null,bld:[],drafts:[]};
+try{var _ls=localStorage.getItem('ea_lotshape');MAPV.shape=_ls==='corners'||_ls==='building'?_ls:'box';}catch(e){}  // map viewer state
 
 /* ───────────────────────── site index ───────────────────────── */
 function siteKey(b,s){return lc(b)+'|'+lc(s);}
@@ -222,7 +222,7 @@ function siteMapTab(site,map){
       +(!map._closed?'<button class="btn ghost mini" onclick="App.closeSite(\''+h(map._id)+'\')">Close site</button>':'')
       +'<button class="btn ghost mini" onclick="App.uploadMap(R('+reg(site.builder)+'),R('+reg(site.site)+'))">Add another plan</button></div>':'');
 }
-App.toggleEdit=function(){MAPV.edit=!MAPV.edit;MAPV.poly=[];MAPV.reshape=null;SV.sel=null;renderScreen();};
+App.toggleEdit=function(){MAPV.edit=!MAPV.edit;MAPV.poly=[];MAPV.bld=[];MAPV.drafts=[];MAPV.reshape=null;SV.sel=null;renderScreen();};
 function siteLotsTab(site,map){
   if(map)return stageLegend(site,map).replace('class="s site-sum"','class="s site-sum" style="margin-bottom:12px"')+siteLotsTabList(site,map);
   return siteLotsTabList(site,map);
@@ -373,22 +373,28 @@ function drawPolySVG(){
   return out;
 }
 function refreshDrawUI(){
-  var g=document.getElementById('drawG');if(g)g.innerHTML=drawPolySVG();
+  var g=document.getElementById('drawG');if(g)g.innerHTML=drawPolySVG()+(typeof bldOverlaySVG==='function'?bldOverlaySVG():'');
   var b=document.getElementById('drawBar');if(b)b.innerHTML=drawBarHTML();
 }
 function drawBarHTML(){
-  var n=(MAPV.poly||[]).length,corners=MAPV.shape==='corners';
+  var n=(MAPV.poly||[]).length,sh=MAPV.shape,corners=sh==='corners',bld=sh==='building'&&!MAPV.reshape,nb=(MAPV.bld||[]).length;
   var lot=MAPV.reshape&&_mapCtx?findLot(_mapCtx.map._id,MAPV.reshape):null;
   var what=lot?'Redrawing '+h(smJobLabel(lot.lot))+'. ':'';
-  var tip=corners?(n===0?'Tap each corner of the lot.':n<3?'Keep tapping corners ('+n+' so far).':'Tap the first corner (big dot) or Finish.')
+  var dr=MAPV.drafts||[],nd=dr.reduce(function(s,d){return s+d.front.length+d.back.length;},0);
+  if(nd)return '<span class="drawtip"><b>'+pl(nd,'lot')+' found</b> in '+pl(dr.length,'building')+'. Tap an orange building to fix or remove it.</span>'
+    +'<button class="btn ghost mini" onclick="App.clearDrafts()">Discard</button><button class="btn mini" onclick="App.saveDrafts()">Save all</button>';
+  var tip=bld?bldTip():corners?(n===0?'Tap each corner of the lot.':n<3?'Keep tapping corners ('+n+' so far).':'Tap the first corner (big dot) or Finish.')
     :'Drag a box over the lot.'+(MAPV.reshape?'':' Tap a lot to edit it.');
-  return '<div class="seg" role="group" aria-label="Lot shape"><button class="'+(corners?'':'on')+'" aria-pressed="'+!corners+'" onclick="App.lotShape(\'box\')">Box</button><button class="'+(corners?'on':'')+'" aria-pressed="'+corners+'" onclick="App.lotShape(\'corners\')">Corners</button></div>'
-    +'<span class="drawtip">'+what+tip+'</span>'
+  var opt=function(k,label){return '<button class="'+(sh===k?'on':'')+'" aria-pressed="'+(sh===k)+'" onclick="App.lotShape(\''+k+'\')">'+label+'</button>';};
+  return '<div class="seg" role="group" aria-label="Lot shape">'+opt('box','Box')+opt('corners','Corners')+(MAPV.reshape?'':opt('building','Building'))+'</div>'
+    +'<span class="drawtip">'+what+(MAPV.detecting?'Reading the plan… this takes up to a minute.':tip)+'</span>'
     +(n?'<button class="btn ghost mini" onclick="App.polyUndo()">Undo</button>':'')
     +(n>=3?'<button class="btn mini" onclick="App.polyFinish()">Finish</button>':'')
-    +(n||MAPV.reshape?'<button class="btn ghost mini" onclick="App.polyCancel()">Cancel</button>':'');
+    +(nb?'<button class="btn ghost mini" onclick="MAPV.bld.pop();refreshDrawUI()">Undo</button>':'')
+    +(n||MAPV.reshape?'<button class="btn ghost mini" onclick="App.polyCancel()">Cancel</button>':'')
+    +(isAdm()&&!MAPV.reshape&&!n&&!nb?'<button class="btn ghost mini" onclick="App.aiDetectLots()"'+(MAPV.detecting?' disabled':'')+'>'+(MAPV.detecting?'Reading…':'Auto-detect (AI)')+'</button>':'');
 }
-App.lotShape=function(s){MAPV.shape=s==='corners'?'corners':'box';MAPV.poly=[];try{localStorage.setItem('ea_lotshape',MAPV.shape);}catch(e){}refreshDrawUI();};
+App.lotShape=function(s){MAPV.shape=s==='corners'||s==='building'?s:'box';MAPV.poly=[];MAPV.bld=[];try{localStorage.setItem('ea_lotshape',MAPV.shape);}catch(e){}refreshDrawUI();};
 App.polyUndo=function(){MAPV.poly.pop();refreshDrawUI();};
 App.polyCancel=function(){MAPV.poly=[];var was=MAPV.reshape;MAPV.reshape=null;refreshDrawUI();if(was&&_mapCtx){App.openLot(_mapCtx.map._id,was);}};
 App.polyFinish=function(){
@@ -415,7 +421,7 @@ async function placeLotShape(map,shape){
 App.reshapeLot=function(){
   var c=lotCtx();if(!c)return;var key=c.e.key;
   popSheet(STACK.length);
-  MAPV.edit=true;MAPV.reshape=key;MAPV.poly=[];if(MAPV.shape!=='corners'){MAPV.shape='corners';}
+  MAPV.edit=true;MAPV.reshape=key;MAPV.poly=[];MAPV.bld=[];if(MAPV.shape!=='corners'){MAPV.shape='corners';}
   SV.sel=null;renderScreen();
   // zoom to the lot being redrawn
   var m=_mapCtx,l=c.lot;if(m){var z=Math.max(MAPV.z,Math.min(6,140/Math.max(1,l.w*m.dw)));MAPV.z=z;MAPV.x=m.wrap.clientWidth/2-(l.x+l.w/2)*m.dw*z;MAPV.y=m.wrap.clientHeight/2-(l.y+l.h/2)*m.dh*z;applyMapTransform();}
@@ -472,13 +478,13 @@ function mountMap(wrap,map){
     return out;
   }).join('');
   stage.innerHTML='<img src="'+map.imageData+'" alt="Site plan for '+h(map.name||map.site||'')+'" width="'+dw+'" height="'+dh+'" draggable="false">'
-    +'<svg width="'+dw+'" height="'+dh+'" viewBox="0 0 '+dw+' '+dh+'"><g id="lotsG">'+rects+'</g><rect id="drawRect" x="0" y="0" width="0" height="0" fill="rgba(34,197,94,0.15)" stroke="#16a34a" stroke-width="2" stroke-dasharray="5 3" display="none"/><g id="drawG" pointer-events="none">'+(MAPV.edit?drawPolySVG():'')+'</g></svg>';
+    +'<svg width="'+dw+'" height="'+dh+'" viewBox="0 0 '+dw+' '+dh+'"><g id="lotsG">'+rects+'</g><rect id="drawRect" x="0" y="0" width="0" height="0" fill="rgba(34,197,94,0.15)" stroke="#16a34a" stroke-width="2" stroke-dasharray="5 3" display="none"/><g id="drawG" pointer-events="none">'+(MAPV.edit?drawPolySVG()+(typeof bldOverlaySVG==='function'?bldOverlaySVG():''):'')+'</g></svg>';
   wrap.insertBefore(stage,wrap.firstChild);
   _mapCtx={wrap:wrap,stage:stage,map:map,dw:dw,dh:dh};
   applyMapTransform();
   bindMapGestures(wrap);
 }
-function applyMapTransform(){if(!_mapCtx)return;_mapCtx.stage.style.transform='translate('+MAPV.x+'px,'+MAPV.y+'px) scale('+MAPV.z+')';if(MAPV.edit&&MAPV.poly&&MAPV.poly.length){var g=document.getElementById('drawG');if(g)g.innerHTML=drawPolySVG();}}
+function applyMapTransform(){if(!_mapCtx)return;_mapCtx.stage.style.transform='translate('+MAPV.x+'px,'+MAPV.y+'px) scale('+MAPV.z+')';if(MAPV.edit&&((MAPV.poly&&MAPV.poly.length)||(MAPV.bld&&MAPV.bld.length)||(MAPV.drafts&&MAPV.drafts.length))){var g=document.getElementById('drawG');if(g)g.innerHTML=drawPolySVG()+bldOverlaySVG();}}
 function mapZoom(f,cx,cy){
   if(!_mapCtx)return;var r=_mapCtx.wrap.getBoundingClientRect();
   if(cx==null){cx=r.width/2;cy=r.height/2;}
@@ -499,7 +505,7 @@ function bindMapGestures(wrap){
     var ids=Object.keys(pts);moved=false;
     if(ids.length===1){
       start={p:pts[ev.pointerId],x:MAPV.x,y:MAPV.y,target:ev.target};
-      if(MAPV.edit&&MAPV.shape!=='corners'&&(MAPV.reshape||!ev.target.closest('.lot'))){var sp=toStage(pts[ev.pointerId]);draw={x0:sp.x,y0:sp.y,x1:sp.x,y1:sp.y};}
+      if(MAPV.edit&&MAPV.shape==='box'&&!(MAPV.drafts&&MAPV.drafts.length)&&(MAPV.reshape||!ev.target.closest('.lot'))){var sp=toStage(pts[ev.pointerId]);draw={x0:sp.x,y0:sp.y,x1:sp.x,y1:sp.y};}
     }else if(ids.length===2){
       draw=null;var a=pts[ids[0]],b=pts[ids[1]];
       pinch={d:Math.hypot(a.x-b.x,a.y-b.y),z:MAPV.z,mx:(a.x+b.x)/2,my:(a.y+b.y)/2,x:MAPV.x,y:MAPV.y};
@@ -530,8 +536,10 @@ function bindMapGestures(wrap){
           var c=_mapCtx;placeLotShape(c.map,{x:Math.max(0,Math.min(draw.x0,draw.x1))/c.dw,y:Math.max(0,Math.min(draw.y0,draw.y1))/c.dh,w:w/c.dw,h:hh/c.dh});
         }
       }else if(had&&!moved&&start&&start.target&&start.target.closest){
-        var rect=start.target.closest('.lot');
-        if(MAPV.edit&&MAPV.shape==='corners'&&_mapCtx&&(MAPV.reshape||MAPV.poly.length||!rect)){
+        var rect=start.target.closest('.lot'),dft=start.target.closest('[data-draft]');
+        if(MAPV.edit&&dft&&_mapCtx){App.editDraft(+dft.getAttribute('data-draft'));}
+        else if(MAPV.edit&&MAPV.shape==='building'&&!MAPV.reshape&&_mapCtx&&!(MAPV.drafts&&MAPV.drafts.length)){var bp=toStage(start.p);bldTap({x:Math.max(0,Math.min(_mapCtx.dw,bp.x)),y:Math.max(0,Math.min(_mapCtx.dh,bp.y))});}
+        else if(MAPV.edit&&MAPV.shape==='corners'&&_mapCtx&&(MAPV.reshape||MAPV.poly.length||!rect)){
           // corner mode: each tap adds a corner; tapping the first corner again closes the shape
           var sp=toStage(start.p),P=MAPV.poly;
           if(P.length>=3&&Math.hypot(sp.x-P[0].x,sp.y-P[0].y)*MAPV.z<16)App.polyFinish();

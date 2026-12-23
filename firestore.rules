@@ -1,0 +1,46 @@
+rules_version = '2';
+// Eco Air Portal v2 / Cairn: every company's records live under companies/{cid}/...
+// Only active members of a company can read or write inside it. Member records are written
+// by the server only (api/admin.js), so nobody can give themselves access or a role.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function platform() { return signedIn() && request.auth.token.platform == true; }
+    function memberDoc(cid) { return /databases/$(database)/documents/companies/$(cid)/members/$(request.auth.uid); }
+    function isMember(cid) {
+      return signedIn() && exists(memberDoc(cid)) && get(memberDoc(cid)).data.active == true;
+    }
+    function isAdmin(cid) { return isMember(cid) && 'admin' in get(memberDoc(cid)).data.roles; }
+
+    // Your own profile: which companies you belong to.
+    match /users/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // The company's own record: name and branding.
+    match /companies/{cid} {
+      allow read: if isMember(cid) || platform();
+      allow update: if isAdmin(cid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'color', 'logoUrl', 'address', 'hst', 'legalName']);
+      allow create, delete: if false;
+
+      // Who is in the company. Server only.
+      match /members/{uid} {
+        allow read: if isMember(cid) || platform() || (signedIn() && request.auth.uid == uid);
+        allow write: if false;
+      }
+
+      // Everything else the company keeps: jobs, work orders, lots, invoices...
+      match /{coll}/{docId=**} {
+        allow read: if coll != 'members' && (isMember(cid) || platform());
+        allow write: if coll != 'members' && isMember(cid)
+          // nobody can put a password hash back into the staff list
+          && !(coll == 'staff' && request.resource != null && 'passwordHash' in request.resource.data);
+      }
+    }
+
+    // Anything not listed above, including the old top-level collections, is closed.
+  }
+}

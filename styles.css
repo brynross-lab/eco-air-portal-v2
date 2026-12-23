@@ -346,3 +346,8 @@ body.on-map .fab{display:none}
   body[data-tab=home] .screen>.blk{grid-column:auto}
   body[data-tab=home] .screen>.blk:has(.site-tiles){grid-column:1/-1}
 }
+
+/* sign-in */
+.login-card .linkbtn{background:none;border:0;color:var(--accent);font:inherit;font-size:15px;text-decoration:underline;cursor:pointer;padding:6px;align-self:center}
+.login-card .ok-msg{background:var(--ok-bg);color:var(--ok);border-radius:10px;padding:10px 12px;font-size:15px;margin:0}
+.login .powered,.boot .powered{display:flex;align-items:center;gap:8px;color:rgba(255,255,255,.75);font-size:13px;margin:0}

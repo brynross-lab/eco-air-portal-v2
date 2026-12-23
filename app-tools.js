@@ -53,9 +53,8 @@ async function openToolCore(key,title,docType,client,jobId){
     var at=html.lastIndexOf('</body>');html=at>=0?html.slice(0,at)+lend+html.slice(at):html+lend;
   }
   if((key==='measure'||key==='workorder')&&CURRENT_USER){
-    // AI tools: tell the AI proxy who is asking, so only staff can use it.
-    var who=JSON.stringify({u:meUser(),k:CURRENT_USER.passwordHash||''}).replace(/</g,'\\u003c');
-    html=html.replace('<head>','<head><scr'+'ipt>(function(){var W='+who+',F=window.fetch;window.fetch=function(u,o){try{if(String(u).indexOf("claude-proxy")>=0){o=Object.assign({},o||{});o.headers=Object.assign({},o.headers||{},{"x-ea-user":W.u,"x-ea-key":W.k});}}catch(e){}return F.call(this,u,o);};})();</scr'+'ipt>');
+    // AI tools: send the proxy a fresh sign-in token and the company, so only signed-in members can use it.
+    html=html.replace('<head>','<head><scr'+'ipt>(function(){var F=window.fetch;window.fetch=async function(u,o){try{if(String(u).indexOf("claude-proxy")>=0){var P=window.parent,t=await P.eaIdToken();o=Object.assign({},o||{});o.headers=Object.assign({},o.headers||{},{"authorization":"Bearer "+t,"x-ea-company":P.eaCompanyId()});}}catch(e){}return F.call(this,u,o);};})();</scr'+'ipt>');
   }
   var lines=[];
   if(client){

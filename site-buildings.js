@@ -151,7 +151,7 @@ App.aiDetectLots=async function(){
   if(MAPV.detecting)return;MAPV.detecting=true;refreshDrawUI();
   try{
     var data=await planForAI(c.map);
-    var r=await fetch('/api/claude-proxy',{method:'POST',headers:{'content-type':'application/json','x-ea-user':meUser(),'x-ea-key':(CURRENT_USER&&CURRENT_USER.passwordHash)||''},
+    var r=await fetch('/api/claude-proxy',{method:'POST',headers:Object.assign({'content-type':'application/json'},await aiHeaders()),
       body:JSON.stringify({model:'claude-opus-5-5',max_tokens:8000,messages:[{role:'user',content:[{type:'image',source:{type:'base64',media_type:'image/jpeg',data:data}},{type:'text',text:DETECT_PROMPT}]}]})});
     var j=await r.json();
     if(!r.ok)throw new Error((j&&j.error&&j.error.message)||('The AI reader answered '+r.status));

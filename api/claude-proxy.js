@@ -3,18 +3,16 @@
  * Used by the builders' AI features: Read Photo (handwritten measure sheet) and the
  * AI Plan Reader (heating drawing -> Master or Work Order). The old Netlify address
  * /.netlify/functions/claude-proxy is pointed here by vercel.json.
- * This function checks the caller is a signed-in staff member, then forwards the images
+ * This function checks the caller is signed in and an active member of their company, then forwards the images
  * and instructions to Claude and returns Claude's reply unchanged.
  *
  * Vercel environment variables:
  *   ANTHROPIC_API_KEY   required. Your Claude API key (console.anthropic.com).
  *   CLAUDE_MODEL        optional. Model used when the tool asks for one that isn't on the allowed list.
- *   FIREBASE_PROJECT_ID optional. Defaults to ecoair-portal.
- *   FIREBASE_API_KEY    optional. Defaults to the portal's web API key.
+ *   FIREBASE_SERVICE_ACCOUNT required. Used to check the caller's sign-in (see api/_lib/fb.js).
  */
+const F = require('./_lib/fb');
 const DEFAULT_MODEL = 'claude-sonnet-5-5';
-const PROJECT = process.env.FIREBASE_PROJECT_ID || 'ecoair-portal';
-const FB_KEY = process.env.FIREBASE_API_KEY || 'AIzaSyDd96GHh5CP3SFyK5mjyhn_7XdPqV1h2AI';
 const MODELS = new Set(['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-sonnet-4-6']); // same list as the live portal
 const MAX_TOKENS = 32000;   // the Plan Reader writes a full Master
 const MAX_PARTS = 40;       // drawing sheets + instructions
@@ -24,16 +22,12 @@ function fail(res, status, message) {
   res.status(status).json({ type: 'error', error: { type: 'portal_error', message } });
 }
 
-// Same check as signing in: the staff record exists, isn't removed, and the password hash matches.
-async function isStaff(user, key) {
-  if (!user || !key || !/^[a-z0-9._-]{1,64}$/i.test(user) || !/^[a-f0-9]{64}$/i.test(key)) return false;
-  const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(PROJECT)}/databases/(default)/documents/staff/${encodeURIComponent(user.toLowerCase())}?key=${encodeURIComponent(FB_KEY)}`;
-  const r = await fetch(url);
-  if (!r.ok) return false;
-  const doc = await r.json();
-  const f = doc.fields || {};
-  if (f._deleted && f._deleted.booleanValue) return false;
-  return !!(f.passwordHash && f.passwordHash.stringValue === key.toLowerCase());
+// The caller must be signed in and an active member of the company they say they're working in.
+async function isMember(req) {
+  const tok = await F.caller(req);
+  if (F.isPlatform(tok)) return true;
+  const cid = F.checkCid(req.headers['x-ea-company']);
+  return !!(await F.activeMember(cid, tok.uid));
 }
 
 // Only pass through one user message made of images and text (what the builders send).
@@ -57,9 +51,9 @@ module.exports = async function handler(req, res) {
   if (req.method !== 'POST') return fail(res, 405, 'Use POST.');
   if (!process.env.ANTHROPIC_API_KEY) return fail(res, 500, 'Photo reading is not set up yet: add ANTHROPIC_API_KEY in Vercel.');
   try {
-    const user = String(req.headers['x-ea-user'] || '');
-    const key = String(req.headers['x-ea-key'] || '');
-    if (!(await isStaff(user, key))) return fail(res, 401, 'Sign in to the staff portal to use photo reading.');
+    let ok = false;
+    try { ok = await isMember(req); } catch (e) { return fail(res, e.status || 401, e.message || 'Sign in to the staff portal to use photo reading.'); }
+    if (!ok) return fail(res, 403, 'Your account is not active in this company.');
 
     let body = req.body;
     if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = null; } }

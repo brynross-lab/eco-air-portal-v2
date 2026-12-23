@@ -28,13 +28,15 @@
 <section id="login" class="login" hidden>
   <img src="eco-air-logo.png" alt="Eco Air Mechanical" class="login-logo" width="560" height="166">
   <form class="login-card" onsubmit="event.preventDefault();App.login()">
-    <h1>Staff sign in</h1>
-    <label class="field">Username<input id="lgUser" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
-    <label class="field">Password<input id="lgPass" type="password" autocomplete="current-password" required></label>
+    <h1 id="lgTitle">Sign in</h1>
+    <label class="field">Email<input id="lgEmail" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+    <label class="field" id="lgPassWrap">Password<input id="lgPass" type="password" autocomplete="current-password" required></label>
     <p class="err" id="lgErr" role="alert" hidden></p>
+    <p class="ok-msg" id="lgOk" role="status" hidden></p>
     <button class="btn wide big" id="lgBtn" type="submit">Sign in</button>
-    <p class="muted small" id="lgNote">Use the same username and password as the current portal.</p>
+    <button class="linkbtn" id="lgSwitch" type="button" data-mode="reset" onclick="App.loginSwitch()">First time here, or forgot your password?</button>
   </form>
+  <p class="powered"><svg width="14" height="16" viewBox="0 0 74 84" aria-hidden="true"><rect x="2" y="62" width="70" height="20" rx="10" fill="rgba(255,255,255,.8)"/><rect x="10" y="38" width="54" height="20" rx="10" fill="rgba(255,255,255,.8)"/><rect x="18" y="14" width="38" height="20" rx="10" fill="#F26B1D"/></svg>Powered by Cairn</p>
 </section>
 
 <!-- Loading -->
@@ -118,6 +120,7 @@
 <script>if(typeof pdfjsLib!=='undefined')pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-storage-compat.js"></script>
 <script src="config.js"></script>
@@ -130,6 +133,7 @@
 <script src="app-tools.js"></script>
 <script src="kirin-pdf.js"></script>
 <script src="invoice-engine.js"></script>
+<script src="app-auth.js"></script>
 <script>App.start();</script>
 </body>
 </html>

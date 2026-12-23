@@ -40,7 +40,7 @@ function addDays(s,n){var d=parseISO(s);d.setDate(d.getDate()+n);return isoLocal
 function fmtDay(s){if(!s)return '';var d=parseISO(s);if(isNaN(d))return s;return d.toLocaleDateString('en-CA',{weekday:'short',month:'short',day:'numeric'});}
 function fmtDate(s){if(!s)return '';var d=s.toDate?s.toDate():new Date(s);if(isNaN(d))return String(s).slice(0,10);return d.toLocaleDateString('en-CA',{month:'short',day:'numeric',year:'numeric'});}
 function normDate(s){s=String(s||'').replace(/\//g,'-').slice(0,10);return /^\d{4}-\d{2}-\d{2}$/.test(s)?s:'';}
-async function sha256(str){var buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(str));return Array.from(new Uint8Array(buf)).map(function(x){return x.toString(16).padStart(2,'0');}).join('');}
+
 function isAdm(){return !!(CURRENT_USER&&CURRENT_USER.role==='admin');}
 function meName(){return CURRENT_USER?(CURRENT_USER.name||CURRENT_USER.username):'';}
 function meUser(){return CURRENT_USER?CURRENT_USER.username:'';}

@@ -1,0 +1,16 @@
+rules_version = '2';
+// Files live under companies/{cid}/... Only active members of that company can read or upload.
+// Files uploaded before the cut-over keep working through the links already saved with them.
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isMember(cid) {
+      return request.auth != null
+        && firestore.exists(/databases/(default)/documents/companies/$(cid)/members/$(request.auth.uid))
+        && firestore.get(/databases/(default)/documents/companies/$(cid)/members/$(request.auth.uid)).data.active == true;
+    }
+    match /companies/{cid}/{all=**} {
+      allow read: if isMember(cid);
+      allow write: if isMember(cid) && request.resource.size < 50 * 1024 * 1024;
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "name": "eco-air-portal-v2",
+  "private": true,
+  "description": "Staff portal. Static site plus two serverless routes in api/.",
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "firebase-admin": "^13.0.0"
+  }
+}

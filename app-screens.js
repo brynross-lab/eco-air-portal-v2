@@ -2,63 +2,7 @@
 
 var App = {};
 
-/* ───────────────────────── start, sign in, sign out ───────────────────────── */
-App.start = async function(){
-  document.body.classList.toggle('ro',READ_ONLY);
-  document.getElementById('roBanner').hidden=!READ_ONLY;
-  var setRoH=function(){var bn=document.getElementById('roBanner');document.documentElement.style.setProperty('--ro-h',(READ_ONLY&&bn?bn.offsetHeight:0)+'px');};
-  setRoH();window.addEventListener('resize',setRoH);
-  var msg=document.getElementById('bootMsg');
-  if(typeof firebase==='undefined'){msg.textContent='Could not load Firebase. Check the internet connection and reload.';return;}
-  try{
-    if(!firebase.apps.length)firebase.initializeApp(EA.FIREBASE);
-    DB=firebase.firestore();
-    try{STORAGE=firebase.storage();}catch(e){STORAGE=null;}
-    installWriteGuard();
-  }catch(e){msg.textContent='Could not connect: '+e.message;return;}
-  window.addEventListener('message',portalMessage);
-  loadBranding();
-  var s=getSession();
-  if(s&&s.username){
-    var d=await getSafe(DB.collection('staff').doc(s.username).get(),'session');
-    if(d&&d.exists&&!d.data()._deleted){CURRENT_USER=Object.assign({username:s.username},d.data());return boot();}
-    clearSession();
-  }
-  showOnly('login');setTimeout(function(){var u=document.getElementById('lgUser');if(u)u.focus();},50);
-};
-App.login = async function(){
-  var u=lc(document.getElementById('lgUser').value),p=document.getElementById('lgPass').value;
-  var err=document.getElementById('lgErr'),btn=document.getElementById('lgBtn');
-  err.hidden=true;
-  if(!u||!p){err.textContent='Enter your username and password.';err.hidden=false;return;}
-  btn.disabled=true;btn.textContent='Signing in…';
-  try{
-    var hash=await sha256(p);
-    var d=await DB.collection('staff').doc(u).get();
-    if(!d.exists||d.data()._deleted||d.data().passwordHash!==hash){
-      err.textContent='That username and password don\'t match. Check them and try again.';err.hidden=false;
-      document.getElementById('lgPass').value='';
-    }else{
-      CURRENT_USER=Object.assign({username:u},d.data());setSession({username:u});boot();
-    }
-  }catch(e){err.textContent='Could not reach the database: '+e.message;err.hidden=false;}
-  btn.disabled=false;btn.textContent='Sign in';
-};
-function boot(){
-  showOnly('app');
-  TAB='home';renderScreen();
-  loadAll();
-  if(typeof preloadTools==='function')preloadTools();
-  if(typeof checkEstimatorHash==='function')setTimeout(checkEstimatorHash,300);
-}
-App.logout = function(){
-  _subs.forEach(function(u){try{u();}catch(e){}});_subs=[];
-  while(STACK.length)popSheet();
-  clearSession();CURRENT_USER=null;
-  D.loaded=false;
-  document.getElementById('lgPass').value='';
-  showOnly('login');
-};
+/* Start, sign-in and sign-out are in app-auth.js. */
 App.explainReadOnly = function(){
   ask('Preview mode','This version of the portal reads your live data, but saving is switched off. Anything you change here is thrown away, and the current portal is never touched.<br><br>When you\'re happy with it, set <b>READ_ONLY</b> to <b>false</b> in <b>config.js</b> and redeploy. Export a Firestore backup first.',[{label:'Got it',value:true}]);
 };
@@ -290,7 +234,9 @@ SCREENS.more = function(){
     +row('Jobs and clients','App.jobs()',pl(D.jobs.filter(jobVisible).length,'job'))
     +row('Flags','App.flags()',pl(openFlags().length,'open flag'))
     +(isAdm()?row('Approvals','App.approvals()','Work order edits and share requests',approvalCount()||''):'')
-    +(isAdm()?row('Staff accounts','App.staff()',pl(D.staff.length,'person','people')):'')
+    +(isAdm()?row('People','App.staff()','Invite staff, roles, removing access'):'')
+    +(CURRENT_USER&&CURRENT_USER.platform?row('Move old data in','App.migrate()','One time, on cut-over day'):'')
+    +(typeof MY_COMPANIES!=='undefined'&&MY_COMPANIES.length>1?MY_COMPANIES.filter(function(c){return !COMPANY||c.id!==COMPANY.id;}).map(function(c){return row('Switch to '+h(c.company.name||c.id),'App.switchCompany(\''+h(c.id)+'\')','');}).join(''):'')
     +(isAdm()?row('Activity','App.activity()','Recent actions by everyone'):'')
     +(isAdm()?row('AI Plan Reader','App.planReader()','What it has learned, and your rules for it'):'')
     +(isAdm()?row('Download a backup','App.backup()','Everything in the shared database, as one file'):'')
@@ -603,56 +549,7 @@ App.trashInvoice=async function(id){
   if(await save(function(){return DB.collection('invoices').doc(id).update({_deleted:true,_deletedAt:new Date().toISOString()});},'Invoice moved to trash')){await loadInvoices();popSheet();}
 };
 
-/* ───────────────────────── Staff accounts (admin) ───────────────────────── */
-App.staff=function(){push({type:'staff',live:true});};
-SHEETS.staff=function(){
-  return {title:'Staff accounts',body:'<div class="sec"><div class="card">'+D.staff.slice().sort(function(a,b){return String(a.name||a.id).localeCompare(String(b.name||b.id));}).map(function(s){
-    return '<div class="lrow"><button class="lmain" onclick="App.staffDetail(\''+h(s.id)+'\')"><span class="top"><b>'+h(s.name||s.id)+'</b><span class="pill '+(s.role==='admin'?'info':'')+'">'+(s.role==='admin'?'Admin':'Staff')+'</span></span><span class="s">@'+h(s.id)+'</span></button><span class="chev">›</span></div>';
-  }).join('')+'</div><p class="s">Installer, partner and apprentice names on invoices are listed under Invoices.</p></div>',
-    foot:'<button class="btn" onclick="App.addStaff()">Add staff</button>'};
-};
-App.staffDetail=function(id){push({type:'staffDetail',id:id,d:{p1:'',p2:''}});};
-SHEETS.staffDetail=function(e){
-  var s=D.staff.find(function(x){return x.id===e.id;})||{id:e.id};
-  var self=e.id===meUser();
-  return {title:s.name||s.id,sub:'@'+s.id,
-    body:'<div class="sec"><h3>Reset password</h3><p class="s">Pick a new password and give it to them directly. They can sign in with it right away.</p>'
-      +fld('New password','p1','password')+fld('Confirm new password','p2','password')+'<button class="btn" onclick="App.resetPw()">Set new password</button></div>'
-      +(!self?'<div class="sec"><button class="btn danger wide" onclick="App.removeStaff()">Remove '+h(s.name||s.id)+'</button><p class="s">They can no longer sign in. Their work stays.</p></div>':'')};
-};
-App.resetPw=async function(){
-  var e=curSheet(),p1=e.d.p1||'',p2=e.d.p2||'';
-  if(p1.length<6)return rerender('Use at least 6 characters.');
-  if(p1!==p2)return rerender('The two passwords don\'t match.');
-  var hash=await sha256(p1);
-  if(await save(function(){return DB.collection('staff').doc(e.id).update({passwordHash:hash,_pwResetAt:new Date().toISOString(),_pwResetBy:meUser()}).then(function(){_logActivity('pw_reset','Reset password for @'+e.id);});},'Password changed for @'+e.id))popSheet();
-};
-App.removeStaff=async function(){
-  var e=curSheet();
-  var ok=await ask('Remove this person?','@'+h(e.id)+' can no longer sign in. Their work orders and invoices stay.',[{label:'Cancel',value:false,style:'ghost'},{label:'Remove',value:true,style:'danger'}]);if(!ok)return;
-  if(await save(function(){return DB.collection('staff').doc(e.id).update({_deleted:true,_deletedAt:new Date().toISOString()});},'Removed')){await loadStaff();popSheet();}
-};
-App.addStaff=function(){push({type:'addStaff',d:{name:'',user:'',pass:'',role:'staff'}});};
-SHEETS.addStaff=function(e){
-  return {title:'Add staff',body:'<div class="sec">'+fld('Full name','name')+fld('Username','user','text','Lowercase, no spaces')+fld('Password','pass','password','At least 6 characters')
-    +'<label class="field">Role<select onchange="App.setD(\'role\',this.value)"><option value="staff" '+(e.d.role!=='admin'?'selected':'')+'>Staff</option><option value="admin" '+(e.d.role==='admin'?'selected':'')+'>Admin</option></select></label></div>',
-    foot:'<button class="btn ghost" onclick="App.pop()">Cancel</button><button class="btn" onclick="App.saveStaff()">Add staff</button>'};
-};
-App.saveStaff=async function(){
-  var d=curSheet().d,name=String(d.name||'').trim(),user=lc(d.user),pass=d.pass||'',role=d.role||'staff';
-  if(!name||!user||!pass)return rerender('Fill in the name, username and password.');
-  if(pass.length<6)return rerender('Use a password with at least 6 characters.');
-  if(/\s/.test(user))return rerender('Usernames can\'t contain spaces.');
-  var ok=await save(async function(){
-    var ex=await DB.collection('staff').doc(user).get();if(ex.exists)throw new Error('Username "'+user+'" is already taken.');
-    var hash=await sha256(pass);
-    await DB.collection('staff').doc(user).set({name:name,role:role,passwordHash:hash,username:user,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
-    try{var sn=await DB.collection('meta').doc('staff_names').get();var list=sn.exists?(sn.data().names||[]):[];
-      if(!list.find(function(x){return x.name&&lc(x.name)===lc(name);})){list.push({name:name,role:role});await DB.collection('meta').doc('staff_names').set({names:list},{merge:true});}}catch(x){}
-    _logActivity('staff_added',name+' (@'+user+') as '+role);
-  },'Added '+name);
-  if(ok){await loadStaff();popSheet();}
-};
+/* People (staff accounts) are in app-auth.js: invites by email, roles, removing access. */
 
 /* ───────────────────────── Activity (admin) ───────────────────────── */
 App.activity=async function(){
@@ -682,7 +579,7 @@ App.backup=async function(){
       out.collections[names[i]]=m;
     }
     var blob=new Blob([JSON.stringify(out)],{type:'application/json'}),a=document.createElement('a');
-    a.href=URL.createObjectURL(blob);a.download='eco-air-backup-'+new Date().toISOString().slice(0,10)+'.json';
+    a.href=URL.createObjectURL(blob);a.download=(COMPANY?COMPANY.id:'portal')+'-backup-'+new Date().toISOString().slice(0,10)+'.json';
     document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},2000);
     showToast('Backup downloaded ('+n+' records)');
   }catch(e){showToast('Backup failed: '+e.message,true);}

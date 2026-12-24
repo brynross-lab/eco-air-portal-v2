@@ -189,7 +189,7 @@ function showSetup(u){
   window._setupU=u;
   bootMsg('Signed in as '+u.email+'. There is no company set up yet.','<form onsubmit="event.preventDefault();App.createFirstCompany()" class="login-card" style="margin-top:16px;text-align:left">'
     +'<h1 style="font-size:22px">Add the first company</h1>'
-    +'<label class="field">Company name<input id="suName" value="Eco Air Mechanical" required></label>'
+    +'<label class="field">Company name<input id="suName" value="Eco Air" required></label>'
     +'<label class="field">Short id (lowercase, no spaces)<input id="suId" value="ecoair" required pattern="[a-z0-9][a-z0-9_-]{1,39}"></label>'
     +'<label class="field">Your name<input id="suMe" value="'+h(u.displayName||'')+'" required></label>'
     +'<label class="field">Your username in the old portal<input id="suUser" placeholder="e.g. bryn" autocapitalize="none"></label>'

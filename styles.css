@@ -31,10 +31,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 body.ro .sheet{top:var(--ro-h,0px)}
 
 /* boot + login */
-.boot{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#033824;padding:24px 16px}
+.boot{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:var(--accent-dark);padding:24px 16px}
 .boot-msg{color:rgba(255,255,255,.75);font-size:15px}
 .login-logo{display:block;width:min(300px,72vw);height:auto}
-.login{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:32px 16px;background:#033824}
+.login{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:32px 16px;background:var(--accent-dark)}
 .login-card{background:var(--panel);border-radius:16px;padding:28px 22px;width:100%;max-width:400px;display:flex;flex-direction:column;gap:16px;box-shadow:0 12px 40px rgba(0,0,0,.25)}
 .login-card h1{font-size:26px}
 .err{background:var(--bad-bg);color:var(--bad);padding:10px 12px;border-radius:8px;font-weight:600;font-size:15px}
@@ -328,7 +328,8 @@ body.on-map .fab{display:none}
 @media (min-width:1100px){
   :root{--side:236px}
   .tabs{top:0;bottom:0;left:0;right:auto;transform:none;width:var(--side);display:flex;flex-direction:column;gap:4px;padding:20px 12px;border-top:0;border-right:1px solid var(--line)}
-  .tabs::before{content:"";display:block;height:58px;margin:0 6px 18px;border-radius:10px;background:#033824 url(eco-air-logo.png) center/86% auto no-repeat}
+  .tabs::before{content:"";display:block;height:58px;margin:0 6px 18px;border-radius:10px;background:var(--accent-dark) var(--co-logo,url(eco-air-logo.png)) center/86% auto no-repeat}
+  .tabs[data-coname]::before{content:attr(data-coname);color:#fff;font-weight:800;font-size:19px;letter-spacing:.02em;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 8px;background-image:none}
   .tabs button{flex-direction:row;justify-content:flex-start;gap:12px;font-size:16px;padding:11px 14px;border-radius:10px}
   .tabs button:hover{background:var(--sep)}
   .tabs button[aria-current=page]{background:var(--sep)}
@@ -351,3 +352,10 @@ body.on-map .fab{display:none}
 .login-card .linkbtn{background:none;border:0;color:var(--accent);font:inherit;font-size:15px;text-decoration:underline;cursor:pointer;padding:6px;align-self:center}
 .login-card .ok-msg{background:var(--ok-bg);color:var(--ok);border-radius:10px;padding:10px 12px;font-size:15px;margin:0}
 .login .powered,.boot .powered{display:flex;align-items:center;gap:8px;color:rgba(255,255,255,.75);font-size:13px;margin:0}
+
+/* company logo on the sign-in and loading screens */
+.co-logo{min-height:60px;display:flex;align-items:center;justify-content:center}
+.co-logo img{display:block;width:min(300px,72vw);max-height:120px;object-fit:contain;height:auto}
+.co-logo .wm{color:#fff;font-weight:800;font-size:clamp(30px,8vw,44px);letter-spacing:.06em;display:flex;align-items:center;gap:14px;text-align:center}
+.co-logo .wm svg{flex:none}
+.brand-prev{display:flex;align-items:center;justify-content:center;border-radius:12px;padding:18px;min-height:90px}

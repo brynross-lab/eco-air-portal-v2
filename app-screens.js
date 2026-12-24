@@ -235,6 +235,7 @@ SCREENS.more = function(){
     +row('Flags','App.flags()',pl(openFlags().length,'open flag'))
     +(isAdm()?row('Approvals','App.approvals()','Work order edits and share requests',approvalCount()||''):'')
     +(isAdm()?row('People','App.staff()','Invite staff, roles, removing access'):'')
+    +(isAdm()?row('Company branding','App.branding()','Name, logo and colour'):'')
     +(CURRENT_USER&&CURRENT_USER.platform?row('Move old data in','App.migrate()','One time, on cut-over day'):'')
     +(typeof MY_COMPANIES!=='undefined'&&MY_COMPANIES.length>1?MY_COMPANIES.filter(function(c){return !COMPANY||c.id!==COMPANY.id;}).map(function(c){return row('Switch to '+h(c.company.name||c.id),'App.switchCompany(\''+h(c.id)+'\')','');}).join(''):'')
     +(isAdm()?row('Activity','App.activity()','Recent actions by everyone'):'')

@@ -170,10 +170,9 @@ function openCompany(c,u,platform){
   var roles=MEMBER.roles||[];
   CURRENT_USER={uid:u.uid,email:u.email,username:MEMBER.username,name:MEMBER.name,roles:roles,type:MEMBER.type,
     role:roles.indexOf('admin')>=0?'admin':'staff',platform:platform};
-  if(COMPANY.color&&/^#[0-9a-f]{6}$/i.test(COMPANY.color))document.documentElement.style.setProperty('--accent',COMPANY.color);
-  if(COMPANY.name)document.title=COMPANY.name+' · Staff portal';
   loadBranding();
   boot();
+  var b=brandOf(COMPANY);applyBrand(b);rememberBrand(b);
 }
 function boot(){
   showOnly('app');
@@ -183,6 +182,83 @@ function boot(){
   if(typeof checkEstimatorHash==='function')setTimeout(checkEstimatorHash,300);
 }
 function hasRole(r){return !!(CURRENT_USER&&(CURRENT_USER.roles||[]).indexOf(r)>=0);}
+
+
+/* ───────────────────────── company branding ─────────────────────────
+ * Inside the app every company sees its own name, logo and colour. Before sign-in the device
+ * shows the last company that signed in on it, or Cairn's own look on a device that's new. */
+var BRAND_KEY='ea2_brand';
+var CAIRN_MARK='<svg width="34" height="38" viewBox="0 0 74 84" aria-hidden="true"><rect x="2" y="62" width="70" height="20" rx="10" fill="#EDE8DF"/><rect x="10" y="38" width="54" height="20" rx="10" fill="#EDE8DF"/><rect x="18" y="14" width="38" height="20" rx="10" fill="#F26B1D"/></svg>';
+var CAIRN_BRAND={id:'',name:'Cairn',logoUrl:'',color:'#2F3D44',dark:'#1F2A30',cairn:true};
+function shade(hex,f){var n=parseInt(hex.slice(1),16),r=n>>16,g=n>>8&255,b=n&255;var m=function(c){return Math.max(0,Math.min(255,Math.round(c*f)));};return '#'+[m(r),m(g),m(b)].map(function(c){return c.toString(16).padStart(2,'0');}).join('');}
+function brandOf(co){
+  if(!co)return CAIRN_BRAND;
+  var eco=co.id==='ecoair',ok=/^#[0-9a-f]{6}$/i.test(co.color||'');
+  var color=ok?co.color:(eco?'#1b5e38':CAIRN_BRAND.color);
+  return {id:co.id,name:co.name||co.id,logoUrl:co.logoUrl||(eco?'eco-air-logo.png':''),color:color,
+    dark:eco&&(!ok||co.color.toLowerCase()==='#1b5e38')?'#033824':(ok?shade(color,0.55):CAIRN_BRAND.dark)};
+}
+function cachedBrand(){try{var b=JSON.parse(localStorage.getItem(BRAND_KEY));return b&&b.name?b:null;}catch(e){return null;}}
+function applyBrand(b){
+  b=b||CAIRN_BRAND;
+  var root=document.documentElement.style;
+  root.setProperty('--accent',b.color);root.setProperty('--accent-dark',b.dark);
+  var logo=b.logoUrl?'<img src="'+h(b.logoUrl)+'" alt="'+h(b.name)+'">'
+    :'<span class="wm">'+(b.cairn?CAIRN_MARK+'CAIRN':h(b.name))+'</span>';
+  document.querySelectorAll('.co-logo').forEach(function(el){el.innerHTML=logo;});
+  var pw=document.getElementById('lgPowered');if(pw)pw.hidden=!!b.cairn;
+  var tabs=document.querySelector('.tabs');
+  if(tabs){
+    if(b.logoUrl){tabs.removeAttribute('data-coname');root.setProperty('--co-logo','url("'+String(b.logoUrl).replace(/"/g,'%22')+'")');}
+    else{tabs.setAttribute('data-coname',b.name);root.setProperty('--co-logo','none');}
+  }
+  document.title=(b.cairn?'Cairn':b.name)+' · Staff portal';
+}
+function rememberBrand(b){try{localStorage.setItem(BRAND_KEY,JSON.stringify(b));}catch(e){}}
+applyBrand(cachedBrand());
+
+// Name printed at the top of invoices. Eco Air keeps its existing header.
+function coInvoiceName(){return COMPANY&&COMPANY.id!=='ecoair'&&COMPANY.name?String(COMPANY.name).toUpperCase():'ECO AIR';}
+
+App.branding=function(){
+  push({type:'branding',d:{name:COMPANY.name||'',color:brandOf(COMPANY).color},file:null,preview:COMPANY.logoUrl||(COMPANY.id==='ecoair'?'eco-air-logo.png':'')});
+};
+SHEETS.branding=function(e){
+  var b={name:e.d.name||COMPANY.id,color:e.d.color,logoUrl:e.preview,cairn:false};
+  var prev=brandOf({id:COMPANY.id,name:b.name,color:b.color,logoUrl:e.preview});
+  return {title:'Company branding',
+    body:'<div class="sec"><p class="s">Your staff see this in the app and on the sign-in page of their phones and computers.</p>'
+      +fld('Company name','name')
+      +'<label class="field">Main colour<input type="color" value="'+h(e.d.color)+'" onchange="App.setD(\'color\',this.value);rerender()" style="height:48px;padding:4px"></label>'
+      +'<label class="field">Logo (PNG or SVG, ideally white or light on a transparent background)<input type="file" accept="image/png,image/svg+xml,image/jpeg,image/webp" onchange="App.pickLogo(this)"></label>'
+      +'<div class="brand-prev" style="background:'+h(prev.dark)+'">'+(prev.logoUrl?'<img src="'+h(prev.logoUrl)+'" alt="Logo preview" style="max-width:260px;max-height:90px">':'<span style="color:#fff;font-weight:800;font-size:28px;letter-spacing:.04em">'+h(b.name)+'</span>')+'</div>'
+      +'<p class="s">Buttons and highlights use the main colour. The sign-in page uses a darker shade of it.</p></div>',
+    foot:'<button class="btn ghost" onclick="App.pop()">Cancel</button><button class="btn" id="brBtn" onclick="App.saveBranding()">Save</button>'};
+};
+App.pickLogo=function(inp){
+  var f=inp.files&&inp.files[0];if(!f)return;
+  if(f.size>2*1024*1024){showToast('That logo is over 2 MB. Use a smaller file.',true);return;}
+  var e=curSheet();e.file=f;var r=new FileReader();r.onload=function(ev){e.preview=ev.target.result;rerender();};r.readAsDataURL(f);
+};
+App.saveBranding=async function(){
+  var e=curSheet(),d=e.d,btn=document.getElementById('brBtn');
+  var name=String(d.name||'').trim();if(!name)return rerender('Enter the company name.');
+  if(btn){btn.disabled=true;btn.textContent='Saving…';}
+  try{
+    var upd={name:name,color:d.color};
+    if(e.file){
+      if(!STORAGE)throw new Error('File storage is not available.');
+      var ext=(e.file.name.match(/\.[a-z0-9]+$/i)||['.png'])[0].toLowerCase();
+      var ref=STORAGE.ref('branding/logo-'+Date.now()+ext);var up=await ref.put(e.file,{contentType:e.file.type});
+      upd.logoUrl=await up.ref.getDownloadURL();
+    }
+    await FS.doc('companies/'+COMPANY.id).update(upd);
+    Object.assign(COMPANY,upd);
+    var b=brandOf(COMPANY);applyBrand(b);rememberBrand(b);
+    _logActivity('branding_changed',name);
+    showToast('Branding saved');popSheet();renderScreen();
+  }catch(x){if(btn){btn.disabled=false;btn.textContent='Save';}rerender('Could not save: '+x.message);}
+};
 
 /* ───────────────────────── first company (platform admin) ───────────────────────── */
 function showSetup(u){

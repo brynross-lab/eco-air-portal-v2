@@ -77,7 +77,7 @@ async function createCompany(tok, b) {
   const name = cleanName(b.name);
   const ref = F.db().doc(`companies/${cid}`);
   if ((await ref.get()).exists) throw F.httpError(409, 'A company with that id already exists.');
-  const color = /^#[0-9a-f]{6}$/i.test(String(b.color || '')) ? String(b.color) : '#1B5E38';
+  const color = /^#[0-9a-f]{6}$/i.test(String(b.color || '')) ? String(b.color) : null;
   await ref.set({ name, color, createdAt: F.admin.firestore.FieldValue.serverTimestamp(), createdBy: tok.uid });
   // The platform admin who adds it becomes its first admin.
   const me = await F.auth().getUser(tok.uid);

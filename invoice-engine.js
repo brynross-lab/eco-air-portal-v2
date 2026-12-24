@@ -501,7 +501,7 @@ function _appendWOPageToPDF(pdf,wo){
   var grand=parseFloat((total+hst).toFixed(2));
   var today=new Date().toLocaleDateString('en-CA',{year:'numeric',month:'2-digit',day:'2-digit'});
   var y=M;
-  tx('ECO AIR',M,y+14,14,'bold',[0,0,0]);
+  tx(coInvoiceName(),M,y+14,14,'bold',[0,0,0]);
   tx('HST: 70246 4132 RT0001',M,y+28,8,'normal',[60,60,60]);
   tx('20 Sixth Street',M,y+38,8,'normal',[60,60,60]);
   tx('Etobicoke, ON M8V 3A2',M,y+48,8,'normal',[60,60,60]);
@@ -593,7 +593,7 @@ function _generateWOSummaryPDF(wo){
   var grand=total+hst;
   var today=new Date().toLocaleDateString('en-CA',{year:'numeric',month:'2-digit',day:'2-digit'});
   var y=M;
-  tx('ECO AIR',M,y+14,14,'bold',[0,0,0]);
+  tx(coInvoiceName(),M,y+14,14,'bold',[0,0,0]);
   tx('HST: 70246 4132 RT0001',M,y+28,8,'normal',[60,60,60]);
   tx('20 Sixth Street',M,y+38,8,'normal',[60,60,60]);
   tx('Etobicoke, ON M8V 3A2',M,y+48,8,'normal',[60,60,60]);
@@ -646,7 +646,7 @@ function _generateInvoicePDFObj(wos,installerName,billTo,invNum,customAmt,appren
   var pf2=function(n){return parseFloat(n||0).toFixed(2);};
   var today=new Date().toLocaleDateString('en-CA',{year:'numeric',month:'2-digit',day:'2-digit'});
   var y=M;
-  tx('ECO AIR',M,y+14,14,'bold',[0,0,0]);
+  tx(coInvoiceName(),M,y+14,14,'bold',[0,0,0]);
   tx('HST: 70246 4132 RT0001',M,y+28,8,'normal',[60,60,60]);
   tx('20 Sixth Street',M,y+38,8,'normal',[60,60,60]);
   tx('Etobicoke, ON M8V 3A2',M,y+48,8,'normal',[60,60,60]);
@@ -979,7 +979,7 @@ function renderInvPreview(){
   var fmt=function(n){return'$'+parseFloat(n||0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',');};
   var h='<div style="font-family:Arial,sans-serif;font-size:10px;color:#111;line-height:1.4">'
     +'<div style="display:flex;justify-content:space-between;margin-bottom:8px;padding-bottom:8px;border-bottom:2px solid #111">'
-    +'<div><div style="font-size:14px;font-weight:900">'+(BRAND.name||'ECO AIR')+'</div>'
+    +'<div><div style="font-size:14px;font-weight:900">'+(BRAND.name||coInvoiceName())+'</div>'
     +'<div style="color:#555">HST: 70246 4132 RT0001</div>'
     +'<div style="color:#555">Etobicoke, ON</div></div>'
     +'<div style="text-align:right"><div style="font-size:16px;font-weight:900;letter-spacing:2px">INVOICE</div>'
@@ -1189,7 +1189,7 @@ async function buildInvoicePDF() {
     var today = new Date().toLocaleDateString('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' });
     var invNum = 'INV-' + String(Date.now()).slice(-6);
     var y = M;
-    tx('ECO AIR', M, y + 14, 14, 'bold', [0, 0, 0]);
+    tx(coInvoiceName(), M, y + 14, 14, 'bold', [0, 0, 0]);
     tx('HST: 70246 4132 RT0001', M, y + 28, 8, 'normal', [60, 60, 60]);
     tx('20 Sixth Street', M, y + 38, 8, 'normal', [60, 60, 60]);
     tx('Etobicoke, ON M8V 3A2', M, y + 48, 8, 'normal', [60, 60, 60]);

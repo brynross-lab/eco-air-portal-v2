@@ -41,6 +41,11 @@ async function openToolCore(key,title,docType,client,jobId){
   var html;_measureEditing=null;
   try{html=await loadTool(key);}catch(e){showToast('Could not load the '+title+'. Check the connection and try again.',true);return;}
   if(SKINNED[key]){var skin=await loadSkin();if(skin)html=html.replace('</head>','<style id="v2-skin">'+skin+'</style></head>');}
+  // The estimate tool has its own connection to an older Firebase project. Eco Air keeps using it
+  // (its old estimate numbers live there); every other company saves estimates inside its own space.
+  if(key==='estimate'&&COMPANY&&COMPANY.id!=='ecoair'){
+    html=html.replace(/const fbApp = firebase\.initializeApp\(\{[\s\S]*?\}\);\s*const db = firebase\.firestore\(fbApp\);/,'const db = window.parent.DB;');
+  }
   // every builder prints the signed-in company's name on its paperwork
   html=html.replace('<head>','<head><scr'+'ipt>window.CO_NAME=function(){try{return window.parent.coInvoiceName();}catch(e){return "ECO AIR";}};window.CO_TITLE=function(){try{return window.parent.coTitle();}catch(e){return "Eco Air";}};</scr'+'ipt>');
   if(key==='measure'||key==='workorder'){

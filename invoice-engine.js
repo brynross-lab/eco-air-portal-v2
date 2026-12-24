@@ -403,7 +403,7 @@ async function buildSplitInvoicePDFs(){
   if(!validGroups.length){alert('Please assign at least one work order to a group.');return;}
   var genBtn=document.querySelector('#invSplitForm button:last-child');
   if(genBtn){genBtn.disabled=true;genBtn.textContent='Building...';}
-  var sharedNum='INV-'+String(Date.now()).slice(-6);
+  var sharedNum=await nextInvoiceNumber();
   var today=new Date().toISOString();
   try{
     for(var gi=0;gi<validGroups.length;gi++){
@@ -1187,7 +1187,7 @@ async function buildInvoicePDF() {
     var installerName = (document.getElementById('invFromName').value || '').trim();
     var billTo = (document.getElementById('invBillTo').value || '').trim();
     var today = new Date().toLocaleDateString('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' });
-    var invNum = 'INV-' + String(Date.now()).slice(-6);
+    var invNum = (_invEditMode && _invEditRecord && _invEditRecord.invoiceNum) ? _invEditRecord.invoiceNum : await nextInvoiceNumber();
     var y = M;
     tx(coInvoiceName(), M, y + 14, 14, 'bold', [0, 0, 0]);
     tx('HST: 70246 4132 RT0001', M, y + 28, 8, 'normal', [60, 60, 60]);
@@ -1378,7 +1378,7 @@ async function buildInvoicePDF() {
         payees3.push({name:p.name.trim(),type:'partner',val:p.pct||p.rate||'',hrs:p.hrs||'',amount:amt});
       });
       var invRecord = {
-        _savedAt: new Date().toISOString(), status: 'active', installer: installerName, billTo: billTo,
+        _savedAt: new Date().toISOString(), status: 'active', invoiceNum: invNum, installer: installerName, billTo: billTo,
         lotTotal: bTot,
         lots: wos.map(_invLotRecord),
         customLines: _invCustomLines.map(function(l){return {desc:l.desc,total:l.total};}),
@@ -1413,3 +1413,14 @@ async function buildInvoicePDF() {
   btn.disabled = false; btn.textContent = '⬇ Generate Invoice';
 }
 
+
+/* Invoice numbers run per person, handed out one at a time so two invoices never share a number:
+ * INV-BRYN-0001, INV-BRYN-0002 ... Falls back to the old time-based number if the database can't be reached. */
+async function nextInvoiceNumber(){
+  var who=String(CURRENT_USER&&CURRENT_USER.username||'X').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,10)||'X';
+  try{
+    var ref=DB.collection('meta').doc('counters'),field='inv_'+who,num=0;
+    await DB.runTransaction(async function(tx){var d=await tx.get(ref);var cur=(d.exists&&d.data()[field])||0;num=cur+1;var u={};u[field]=num;tx.set(ref,u,{merge:true});});
+    return 'INV-'+who+'-'+String(num).padStart(4,'0');
+  }catch(e){console.warn('invoice number:',e&&e.message);return 'INV-'+String(Date.now()).slice(-6);}
+}

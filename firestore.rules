@@ -32,12 +32,38 @@ service cloud.firestore {
         allow write: if false;
       }
 
+      // The staff list mirrors the member records. Server only.
+      match /staff/{username} {
+        allow read: if isMember(cid) || platform();
+        allow write: if false;
+      }
+
+      // Settings. Price book, branding and AI rules: admins only. The builder/site lists,
+      // the names list and the number counters are updated by everyday work, so any member.
+      match /meta/{metaId} {
+        allow read: if isMember(cid) || platform();
+        allow write: if isMember(cid) && (metaId in ['lists', 'staff_names', 'counters'] || isAdmin(cid));
+      }
+
+      // The activity log can be added to, never changed or deleted.
+      match /activity_log/{entryId} {
+        allow read: if isMember(cid) || platform();
+        allow create: if isMember(cid);
+        allow update, delete: if false;
+      }
+
+      // Edits waiting for approval: anyone can ask, only an admin can approve or reject.
+      match /pending_review/{reviewId} {
+        allow read: if isMember(cid) || platform();
+        allow create: if isMember(cid) && request.resource.data._status == 'pending';
+        allow update, delete: if isAdmin(cid);
+      }
+
       // Everything else the company keeps: jobs, work orders, lots, invoices...
       match /{coll}/{docId=**} {
         allow read: if coll != 'members' && (isMember(cid) || platform());
-        allow write: if coll != 'members' && isMember(cid)
-          // nobody can put a password hash back into the staff list
-          && !(coll == 'staff' && request.resource != null && 'passwordHash' in request.resource.data);
+        allow write: if isMember(cid)
+          && !(coll in ['members', 'staff', 'meta', 'activity_log', 'pending_review']);
       }
     }
 

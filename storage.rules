@@ -10,7 +10,8 @@ service firebase.storage {
     }
     match /companies/{cid}/{all=**} {
       allow read: if isMember(cid);
-      allow write: if isMember(cid) && request.resource.size < 50 * 1024 * 1024;
+      allow create, update: if isMember(cid) && request.resource.size < 50 * 1024 * 1024;
+      allow delete: if isMember(cid);
     }
   }
 }

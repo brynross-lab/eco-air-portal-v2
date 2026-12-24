@@ -218,6 +218,7 @@ function rememberBrand(b){try{localStorage.setItem(BRAND_KEY,JSON.stringify(b));
 applyBrand(cachedBrand());
 
 // Name printed at the top of invoices. Eco Air keeps its existing header.
+function coTitle(){return COMPANY&&COMPANY.name?String(COMPANY.name):'Eco Air';}
 function coInvoiceName(){return COMPANY&&COMPANY.id!=='ecoair'&&COMPANY.name?String(COMPANY.name).toUpperCase():'ECO AIR';}
 
 App.branding=function(){

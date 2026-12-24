@@ -158,7 +158,7 @@ App.flagsPDF=async function(siteKey){
   if(y+30>H-40){pdf.addPage();header(false);}
   pdf.setFont('helvetica','bold');pdf.setFontSize(12);pdf.setTextColor.apply(pdf,INK);
   pdf.text((t.hours?'Time spent: '+hrsLabel(t.hours)+'      ':'')+'Total charged: '+money(t.amount)+' (before HST)',W-M,y+10,{align:'right'});
-  var n=pdf.internal.getNumberOfPages();for(var p=1;p<=n;p++){pdf.setPage(p);pdf.setFont('helvetica','normal');pdf.setFontSize(8);pdf.setTextColor.apply(pdf,MUT);pdf.text('Eco Air Mechanical  |  '+site.site+' site flags  |  Page '+p+' of '+n,W/2,H-18,{align:'center'});}
+  var n=pdf.internal.getNumberOfPages();for(var p=1;p<=n;p++){pdf.setPage(p);pdf.setFont('helvetica','normal');pdf.setFontSize(8);pdf.setTextColor.apply(pdf,MUT);pdf.text(coTitle()+'  |  '+site.site+' site flags  |  Page '+p+' of '+n,W/2,H-18,{align:'center'});}
   var name=('Site flags - '+site.builder+' - '+site.site+(k!=='all'?' - '+filt[1]:'')).replace(/[\\\/:*?"<>|]+/g,' ')+'.pdf';
   pdf.save(name);showToast('Downloaded '+name);
 };

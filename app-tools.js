@@ -41,6 +41,8 @@ async function openToolCore(key,title,docType,client,jobId){
   var html;_measureEditing=null;
   try{html=await loadTool(key);}catch(e){showToast('Could not load the '+title+'. Check the connection and try again.',true);return;}
   if(SKINNED[key]){var skin=await loadSkin();if(skin)html=html.replace('</head>','<style id="v2-skin">'+skin+'</style></head>');}
+  // every builder prints the signed-in company's name on its paperwork
+  html=html.replace('<head>','<head><scr'+'ipt>window.CO_NAME=function(){try{return window.parent.coInvoiceName();}catch(e){return "ECO AIR";}};window.CO_TITLE=function(){try{return window.parent.coTitle();}catch(e){return "Eco Air";}};</scr'+'ipt>');
   if(key==='measure'||key==='workorder'){
     // AI Plan Reader: while it runs, lend it a read-only view of the saved Masters / Work Orders
     // so it can learn from them. The handle is removed again as soon as the read finishes,
@@ -357,7 +359,7 @@ function portalMessage(e){
     var bArr=Array.from(bs).sort(),sArr=Array.from(ss).sort();
     if(bArr.length||sArr.length){
       if(!READ_ONLY&&(bArr.length!==(D.lists.builders||[]).length||sArr.length!==(D.lists.sites||[]).length))DB.collection('meta').doc('lists').set({builders:bArr,sites:sArr},{merge:true}).catch(function(){});
-      postToTool(Object.assign({},payload,{builders:bArr,sites:sArr,brand:BRAND}));
+      postToTool(Object.assign({},payload,{builders:bArr,sites:sArr,brand:Object.assign({},BRAND,{name:coInvoiceName()})}));
     }
     return;
   }

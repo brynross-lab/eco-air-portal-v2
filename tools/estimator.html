@@ -234,6 +234,8 @@ th{font-size:13px;text-transform:none;letter-spacing:0;font-weight:600}
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
 <script>
+window.CO_NAME=window.CO_NAME||function(){try{return window.parent.coInvoiceName();}catch(e){return 'ECO AIR';}};window.CO_TITLE=window.CO_TITLE||function(){try{return window.parent.coTitle();}catch(e){return 'Eco Air';}};
+
 "use strict";
 /* ---------- constants ---------- */
 const RATE_DEFS=[
@@ -525,7 +527,7 @@ function newJob(takeoff,jobType,source){const p=takeoff.project||{};const wh=Str
 
 /* ---------- rendering ---------- */
 function renderTop(){const jobs=S.jobs.filter(j=>j.status!=='history').sort((a,b)=>(b.updatedAt||b.createdAt||'').localeCompare(a.updatedAt||a.createdAt||''));
-  $('#topbar').innerHTML=`<span class="logo">ECO AIR</span><span class="logo-sub">Estimator</span><span class="grow"></span>
+  $('#topbar').innerHTML=`<span class="logo">${CO_NAME()}</span><span class="logo-sub">Estimator</span><span class="grow"></span>
    ${jobs.length?`<select id="jobsel" data-ch="pickjob" aria-label="Open job"><option value="">Open a job…</option>${jobs.map(j=>`<option value="${esc(j.id)}" ${j.id===S.jobId&&S.view==='job'?'selected':''}>${esc(j.address)}${j.status!=='draft'?' · '+esc(j.status):''}</option>`).join('')}</select>`:''}
    <button class="btn solid" data-act="view" data-v="new">New from heating plan</button>
    <button class="btn" data-act="view" data-v="book">Price book & rates</button>`}
@@ -757,12 +759,12 @@ function masterCols(m){const A=mAgg(m);const E=o=>Object.entries(o).filter(([,v]
    duct:[...g('DUCT (LF)',A.duct,fmtLF),...g('PIPE (LF)',A.pipe,fmtLF),...g('FLEX',A.flex),...g('EXTRAS',A.extras)],
    blk:[...g('BLOCK ENDS',A.blk),...g('ELBOWS',A.elb),...g('CLEATS',A.cleat)],
    rgt:[...g('JOIST LINING',A.jl),...g('BOOTS (5" & UNDER)',A.b5),...g('BOOTS (6"+)',A.b6),...g('DAMPERS',A.dmp),...g('TTO',A.tto),...g('STO',A.sto)]}}
-function masterText(j){const m=j.master||{},f=m.fields||{};let s=`ECO AIR MECHANICAL — MASTER / MEASURE SHEET\nMaster #: ${f.fmaster||'—'}   Builder: ${f.fname||'—'}   Site: ${f.fsite||'—'}   Lot: ${f.flot||'—'}\nModel: ${f.fmodel||'—'}   Furnace: ${f.ffurnace||'—'}   AC: ${f.fac||'—'}\nDate: ${f.fdate||today()}\n`;
+function masterText(j){const m=j.master||{},f=m.fields||{};let s=`${CO_NAME()} — MASTER / MEASURE SHEET\nMaster #: ${f.fmaster||'—'}   Builder: ${f.fname||'—'}   Site: ${f.fsite||'—'}   Lot: ${f.flot||'—'}\nModel: ${f.fmodel||'—'}   Furnace: ${f.ffurnace||'—'}   AC: ${f.fac||'—'}\nDate: ${f.fdate||today()}\n`;
   const C=masterCols(m);if(C.fits.length){s+='\nFITTINGS\n';C.fits.forEach(x=>s+=`  ${x.qty} × ${x.name}${x.lines.length?' — '+x.lines.join(', '):''}\n`)}
   [...C.duct,...C.blk,...C.rgt].forEach(r=>s+=r.h?`\n${r.h}\n`:`  ${r.k}: ${r.v}\n`);return s}
 function masterPdf(j){const {jsPDF}=window.jspdf||{};if(!jsPDF)throw new Error('PDF library did not load');const d=new jsPDF({unit:'pt',format:'letter'});const W=612,M=30;const m=j.master||{},f=m.fields||{};
   const G=[27,94,56],GD=[20,63,39],GL=[242,246,242];
-  d.setFillColor(...GD);d.rect(0,0,W,54,'F');d.setTextColor(255);d.setFont('helvetica','bold');d.setFontSize(20);d.text('ECO AIR',M,34);d.setFontSize(15);d.text('MEASURE SHEET',W/2,33,{align:'center'});d.setFontSize(10);d.setFont('helvetica','normal');d.text(f.fdate||today(),W-M,33,{align:'right'});
+  d.setFillColor(...GD);d.rect(0,0,W,54,'F');d.setTextColor(255);d.setFont('helvetica','bold');d.setFontSize(20);d.text(CO_NAME(),M,34);d.setFontSize(15);d.text('MEASURE SHEET',W/2,33,{align:'center'});d.setFontSize(10);d.setFont('helvetica','normal');d.text(f.fdate||today(),W-M,33,{align:'right'});
   let y=68;const cells=[['Master #',f.fmaster],['Builder',f.fname],['Site',f.fsite],['Lot #',f.flot],['Model',f.fmodel],['Date Measured',f.fdate||today()],['Furnace',f.ffurnace],['AC',f.fac],['Job',j.address]];const cw=(W-2*M)/3;
   cells.forEach(([k,v],i)=>{const x=M+(i%3)*cw,yy=y+Math.floor(i/3)*30;d.setFillColor(...GL);d.setDrawColor(200,210,202);d.rect(x,yy,cw-6,26,'FD');d.setTextColor(...G);d.setFontSize(6.5);d.setFont('helvetica','bold');d.text(k.toUpperCase(),x+6,yy+9);d.setTextColor(20);d.setFontSize(9.5);d.text(String(v||'—').slice(0,40),x+6,yy+21)});
   y+=98;const C=masterCols(m);const colW=(W-2*M)/4;const top=y;
@@ -802,7 +804,7 @@ function woPdf(j,t){const {jsPDF}=window.jspdf||{};if(!jsPDF)throw new Error('PD
   if(t==='hour'){const hr=(j.lines||[]).filter(l=>l.include&&(l.key==='lab_tiein'||l.key==='lab_startup'));items=hr.map(l=>({name:l.desc,qty:l.qty,rate:money2(l.unitCost)+'/hr',amt:lineCost(l)||0}));sub=items.reduce((a,x)=>a+x.amt,0);veh=0;tot=sub;label='Hourly';subT='HVAC Installation — Hourly'}
   else{const c=woCalc(j,t);items=c.items.map(x=>({...x,rate:typeof x.rate==='number'?money2(x.rate):x.rate}));sub=c.base;pct=c.pct;pctLabel=c.pctLabel;veh=c.veh;tot=c.tot;runs=c.runs;label=WO_DATA[t].label;subT=WO_DATA[t].sub}
   d.setTextColor(...GD);d.setFont('helvetica','bold');d.setFontSize(22);d.text('WORK ORDER',M,52);d.setFont('helvetica','normal');d.setFontSize(9);d.setTextColor(122,144,126);d.text(subT,M,66);
-  d.setFont('helvetica','bold');d.setFontSize(20);d.setTextColor(...GD);d.text('ECO AIR',W-M,52,{align:'right'});
+  d.setFont('helvetica','bold');d.setFontSize(20);d.setTextColor(...GD);d.text(CO_NAME(),W-M,52,{align:'right'});
   let bx=M;[['BLOCK',f.block],['LOT',f.lot],['UNIT',f.unit]].forEach(([k,v])=>{if(!v)return;const tw=d.getTextWidth(k+' '+v)*0.5+16;d.setFillColor(...GM);d.rect(bx,74,tw+8,15,'F');d.setTextColor(255);d.setFontSize(8);d.text(k+' '+v,bx+5,84);bx+=tw+14});
   d.setDrawColor(...GD);d.setLineWidth(1.5);d.line(M,96,W-M,96);d.setLineWidth(.5);
   const meta=[['Type',label],['Tier',t==='hour'?'Hourly':woTier(j).label],['Date',f.date||'—'],['Installer',f.installer||'—'],['Builder',j.client||'—'],['Project',j.address||'—'],['Lot #',f.lot||'—'],['WO #',f.wo||'—'],['Model',f.model||'—']];const cw=(W-2*M)/3;let y=108;
@@ -882,7 +884,7 @@ function drawingLearn(){const rows=S.jobs.filter(j=>j.master?.final||j.wo?.final
 
 function clientDoc(j,big){const L=estimateLines(j),T=totals(j),hst=rv('hst')??13;const inc=L.filter(l=>!l.opt),opt=L.filter(l=>l.opt);const sub=inc.reduce((a,l)=>a+l.p,0),tax=sub*hst/100,tot=sub+tax;
   const date=new Date().toLocaleDateString('en-CA',{year:'numeric',month:'long',day:'numeric'});
-  return `<div class="cdoc${big?' big':''}"><div class="cdoc-hd"><div><b>ECO AIR</b><span>HVAC Installation · AC Repair & Maintenance</span></div><div class="r"><div class="cdoc-t">ESTIMATE</div><span>${j.estNo?'#'+esc(j.estNo)+' · ':''}${date}</span></div></div>
+  return `<div class="cdoc${big?' big':''}"><div class="cdoc-hd"><div><b>${CO_NAME()}</b><span>${CO_NAME()==='ECO AIR'?'HVAC Installation · AC Repair & Maintenance':''}</span></div><div class="r"><div class="cdoc-t">ESTIMATE</div><span>${j.estNo?'#'+esc(j.estNo)+' · ':''}${date}</span></div></div>
    <div class="cdoc-to"><div><span>Prepared for</span><b>${esc(j.client||'—')}</b></div><div><span>Service address</span><b>${esc([j.address,j.city].filter(Boolean).join(', ')||'—')}</b></div></div>
    <div class="cdoc-h">Scope of work</div>
    ${inc.map(l=>`<div class="cdoc-sec"><div class="cdoc-row"><b>${esc(GRP[l.g])}</b><b class="num">${money2(l.p)}</b></div><ul>${l.ls.map(x=>`<li>${esc(clientDesc(x))}</li>`).join('')}</ul></div>`).join('')||'<p class="muted small">Nothing priced yet.</p>'}
@@ -1113,9 +1115,9 @@ async function save(filename,blob){try{let doc=document,U=URL;try{if(window.pare
   const u=U.createObjectURL(blob);const a=doc.createElement('a');a.href=u;a.download=filename;a.style.display='none';doc.body.appendChild(a);a.click();setTimeout(()=>{U.revokeObjectURL(u);a.remove()},4000);toast('Downloaded '+filename)}catch(e){toast('Download failed — '+(e.message||e))}}
 function copyText(text,btn){const done=()=>{toast('Copied')};try{navigator.clipboard.writeText(text).then(done,()=>fallback())}catch(e){fallback()}
   function fallback(){const ta=document.createElement('textarea');ta.value=text;ta.style.cssText='position:fixed;inset:20% 10% auto;height:50%;z-index:30';document.body.appendChild(ta);ta.select();toast('Press Ctrl/Cmd+C, then click away');ta.addEventListener('blur',()=>ta.remove())}}
-function materialText(j){let s=`Eco Air Mechanical — material list\nJob: ${j.address}${j.city?', '+j.city:''}\nDate: ${today()}\n`;let sec='';(j.materials||[]).forEach(m=>{if(m.sec!==sec){sec=m.sec;s+=`\n${sec.toUpperCase()}\n`}s+=`  ${m.qty} ${m.unit}  ${m.item}${m.note?'  ('+m.note+')':''}\n`});return s}
+function materialText(j){let s=`${CO_TITLE()} — material list\nJob: ${j.address}${j.city?', '+j.city:''}\nDate: ${today()}\n`;let sec='';(j.materials||[]).forEach(m=>{if(m.sec!==sec){sec=m.sec;s+=`\n${sec.toUpperCase()}\n`}s+=`  ${m.qty} ${m.unit}  ${m.item}${m.note?'  ('+m.note+')':''}\n`});return s}
 function estimatePdf(j){const {jsPDF}=window.jspdf||{};if(!jsPDF)throw new Error('PDF library did not load');const d=new jsPDF({unit:'pt',format:'letter'});const W=612,M=40;let y=0;const T=totals(j);const hst=rv('hst')??13;
-  d.setFillColor(28,85,52);d.rect(0,0,W,86,'F');d.setTextColor(255);d.setFont('helvetica','bold');d.setFontSize(24);d.text('ECO AIR',M,50);d.setFontSize(26);d.text('ESTIMATE',W-M,46,{align:'right'});d.setFont('helvetica','normal');d.setFontSize(9);d.text('HVAC Installation • AC Repair & Maintenance',W-M,62,{align:'right'});
+  d.setFillColor(28,85,52);d.rect(0,0,W,86,'F');d.setTextColor(255);d.setFont('helvetica','bold');d.setFontSize(24);d.text(CO_NAME(),M,50);d.setFontSize(26);d.text('ESTIMATE',W-M,46,{align:'right'});d.setFont('helvetica','normal');d.setFontSize(9);d.text('HVAC Installation • AC Repair & Maintenance',W-M,62,{align:'right'});
   y=110;d.setTextColor(30);d.setFontSize(9);const dt=new Date(),vu=new Date(Date.now()+90*864e5);const f=x=>x.toLocaleDateString('en-CA',{year:'numeric',month:'long',day:'numeric'});
   [['ESTIMATE #',j.estNo||'—'],['DATE',f(dt)],['VALID UNTIL',f(vu)]].forEach(([k,v],i)=>{const x=M+i*177;d.setTextColor(110);d.text(k,x,y);d.setTextColor(20);d.setFont('helvetica','bold');d.setFontSize(11);d.text(String(v),x,y+15);d.setFont('helvetica','normal');d.setFontSize(9)});
   y+=38;d.setFillColor(28,85,52);d.rect(M,y,W-2*M,18,'F');d.setTextColor(255);d.setFont('helvetica','bold');d.text('SERVICE ADDRESS',M+8,y+12);y+=32;d.setTextColor(20);d.setFont('helvetica','normal');d.setFontSize(10);d.text([j.address,j.city].filter(Boolean).join(', ')+(j.client?'   ·   '+j.client:''),M+8,y);y+=20;

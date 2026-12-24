@@ -328,5 +328,7 @@ App.runMigrate=async function(){
   }
   try{await FS.doc('companies/'+cid+'/meta/_migration').set({at:new Date().toISOString(),by:CURRENT_USER.email,counts:counts,total:total});}catch(x){}
   e.log.push('Done: '+total+' records. Check the counts above before publishing the rules.');
-  e.running=false;rerender();await loadStaff();
+  e.running=false;rerender();
+  // show the copied records straight away
+  _subs.forEach(function(x){try{x();}catch(err){}});_subs=[];D.loaded=false;loadAll();
 };

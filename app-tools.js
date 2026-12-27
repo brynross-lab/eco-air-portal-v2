@@ -396,7 +396,7 @@ function portalMessage(e){
     if(READ_ONLY){notifyReadOnly();return;}
     if(!m.key)return;
     var docId=String(m.key).replace(/[/.]/g,'_');
-    var wo=Object.assign({},m.lot,{_savedAt:new Date().toISOString()});wo._owner=meUser();
+    var wo=Object.assign({},m.lot,{_savedAt:new Date().toISOString()});wo._owner=meUser();linkWOToProfile(wo);
     if(m.isEdit&&m.isDirectEdit){
       wo._pendingEdit=false;wo._pendingEditOf=null;
       DB.collection('saved_workorder').doc(docId).get().then(function(ex){

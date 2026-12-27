@@ -212,7 +212,7 @@ function loadAll(){
   watch(DB.collection('clients').orderBy('name'),function(s){D.clients=snapList(s,'id');S.clients=D.clients;},'clients');
   watch(admin?DB.collection('assignments'):DB.collection('assignments').where('assignedTo','==',meName()),function(s){D.assign=snapList(s,'_docId');},'assignments');
   return Promise.all([
-    loadStaff(),loadMaps(),loadDocs(),loadLotData(),loadInvoices(),loadReviews(),loadModelMasters(),loadMeta(),loadMeasures()
+    loadStaff(),(typeof loadMembers==='function'?loadMembers():null),(typeof loadNameMap==='function'?loadNameMap():null),loadMaps(),loadDocs(),loadLotData(),loadInvoices(),loadReviews(),loadModelMasters(),loadMeta(),loadMeasures()
   ]).then(function(){D.loaded=true;changed();});
 }
 async function loadStaff(){var s=await getSafe(DB.collection('staff').get(),'staff');if(s){D.staff=snapList(s,'id').filter(function(x){return !x._deleted;});S.staff=D.staff;}}

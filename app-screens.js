@@ -236,6 +236,7 @@ SCREENS.more = function(){
     +(isAdm()?row('Approvals','App.approvals()','Work order edits and share requests',approvalCount()||''):'')
     +(isAdm()?row('People','App.staff()','Invite staff, roles, removing access'):'')
     +(isAdm()?row('Company branding','App.branding()','Name, logo and colour'):'')
+    +(isAdm()?row('Match names to people','App.matchNames()',(function(){var n=typeof unmatchedCount==='function'?unmatchedCount():0;return n?pl(n,'name')+' not matched yet':'Every WO and invoice under a profile';})()):'')
     +(CURRENT_USER&&CURRENT_USER.platform?row('Move old data in','App.migrate()','One time, on cut-over day'):'')
     +(typeof MY_COMPANIES!=='undefined'&&MY_COMPANIES.length>1?MY_COMPANIES.filter(function(c){return !COMPANY||c.id!==COMPANY.id;}).map(function(c){return row('Switch to '+h(c.company.name||c.id),'App.switchCompany(\''+h(c.id)+'\')','');}).join(''):'')
     +(isAdm()?row('Activity','App.activity()','Recent actions by everyone'):'')
@@ -506,14 +507,17 @@ App.deleteClient=async function(){
 /* ───────────────────────── Invoices (saved) ───────────────────────── */
 App.invoices=function(){loadInvoices().then(changed);push({type:'invoices',who:null,live:true});};
 SHEETS.invoices=function(e){
-  var people={};D.invoices.forEach(function(i){var n=getInvInstaller(i);if(n)people[lc(n)]=n;(i.payees||[]).forEach(function(p){if(p.name)people[lc(p.name)]=p.name.trim();});});
-  var names=Object.values(people).sort();
-  var list=D.invoices.filter(function(i){if(!e.who)return true;return lc(getInvInstaller(i))===lc(e.who)||(i.payees||[]).some(function(p){return lc(p.name)===lc(e.who);});})
+  // one chip per person: names that point at the same profile are grouped together
+  var people={};var addP=function(n){if(!n||!String(n).trim())return;var k=personKey(n);if(!people[k])people[k]={key:k,label:personLabel(n),matched:k.charAt(0)==='@'};};
+  D.invoices.forEach(function(i){addP(getInvInstaller(i));(i.payees||[]).forEach(function(p){addP(p.name);});});
+  var names=Object.values(people).sort(function(a,b){return (b.matched-a.matched)||a.label.localeCompare(b.label);});
+  var whoLabel=e.who&&people[e.who]?people[e.who].label:'';
+  var list=D.invoices.filter(function(i){if(!e.who)return true;return personKey(getInvInstaller(i))===e.who||(i.payees||[]).some(function(p){return personKey(p.name)===e.who;});})
     .sort(function(a,b){return String(b._savedAt||'').localeCompare(String(a._savedAt||''));});
   var amountFor=function(inv){
     var full=inv.lotTotal||(inv.lots||[]).reduce(function(s,l){return s+(l.total||0);},0);
-    if(!e.who||lc(inv.installer)===lc(e.who))return full;
-    var p=(inv.payees||[]).find(function(x){return lc(x.name)===lc(e.who);});
+    if(!e.who||personKey(getInvInstaller(inv))===e.who)return full;
+    var p=(inv.payees||[]).find(function(x){return personKey(x.name)===e.who;});
     if(!p)return full;if(p.amount)return p.amount;
     return p.type==='partner'?full*(parseFloat(p.val)||0)/100:(parseFloat(p.val)||0)*(parseFloat(p.hrs)||0);
   };
@@ -523,8 +527,9 @@ SHEETS.invoices=function(e){
       return '<div class="lrow"><button class="lmain" onclick="App.invoiceDetail(R('+reg(inv)+'))"><span class="top"><b>'+h(getInvInstaller(inv)||'No installer')+'</b><b class="amt">'+money(amountFor(inv))+'</b></span><span class="s">'+h([builders,pl((inv.lots||[]).length,'lot'),fmtDate(inv._savedAt)].filter(Boolean).join(' · '))+'</span>'+(inv.isSplit?'<span class="pill">Split · group '+h(inv.splitGroup)+'</span>':'')+'</button><span class="chev">›</span></div>';
     }).join('')+'</div></div>';};
   return {title:'Invoices',
-    body:'<div class="sec"><div class="chips">'+['<button aria-pressed="'+(!e.who)+'" onclick="App.invWho(null)">Everyone</button>'].concat(names.map(function(n){return '<button aria-pressed="'+(lc(e.who)===lc(n))+'" onclick="App.invWho(R('+reg(n)+'))">'+h(n)+'</button>';})).join('')+'</div>'
-      +(e.who?'<p class="s">Amounts show what '+h(e.who)+' earned on each invoice, before HST.</p>':'<p class="s">Amounts are before HST.</p>')+'</div>'
+    body:'<div class="sec"><div class="chips">'+['<button aria-pressed="'+(!e.who)+'" onclick="App.invWho(null)">Everyone</button>'].concat(names.map(function(n){return '<button aria-pressed="'+(e.who===n.key)+'" '+(n.matched?'':'style="border-style:dashed" title="Not matched to a person yet"')+' onclick="App.invWho(R('+reg(n.key)+'))">'+h(n.label)+'</button>';})).join('')+'</div>'
+      +(e.who?'<p class="s">Amounts show what '+h(whoLabel)+' earned on each invoice, before HST.</p>':'<p class="s">Amounts are before HST.</p>')
+      +(isAdm()&&names.some(function(n){return !n.matched;})?'<p class="s">Dashed names aren\'t matched to a person yet. <button class="linkbtn" onclick="App.matchNames()">Match names</button></p>':'')+'</div>'
       +(list.length?sect('Active',list.filter(function(i){return i.status!=='tendered';}))+sect('Tendered',list.filter(function(i){return i.status==='tendered';})):'<div class="sec"><p class="empty">No invoices yet.</p></div>'),
     foot:'<button class="btn" onclick="App.openInvoice()">New invoice</button>'};
 };

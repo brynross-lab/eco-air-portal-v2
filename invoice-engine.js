@@ -424,6 +424,7 @@ async function buildSplitInvoicePDFs(){
           spPayees2.push({name:p.name.trim(),type:'partner',val:p.pct||p.rate||'',hrs:p.hrs||'',amount:amt});
         });
         var spRecord={_key:invId,_savedAt:today,status:'active',invoiceNum:sharedNum,installer:g.installer,billTo:g.billTo,lotTotal:groupTotal,lots:lotData,subtotal:groupTotal,hst:spHst,total:parseFloat((groupTotal+spHst).toFixed(2)),isSplit:true,splitGroup:gi+1,splitNum:sharedNum,payees:spPayees2};
+        linkInvoiceToProfile(spRecord);
         DB.collection('invoices').doc(invId).set(spRecord).catch(function(){});
         if(spPayees2.length)autoRegisterStaff(spRecord);
       }
@@ -1386,6 +1387,7 @@ async function buildInvoicePDF() {
         payees: payees3,
         apprentices: _invApprents.map(function(a) { return { name: a.name, role: a.role||'apprentice', type: a.type||'hourly', rate: a.rate, hrs: a.hrs, pct: a.pct }; })
       };
+      linkInvoiceToProfile(invRecord);
       if (_invEditMode && _invEditRecord && _invEditRecord._id) {
         DB.collection('invoices').doc(_invEditRecord._id).update(Object.assign({ _updatedAt: new Date().toISOString() }, invRecord)).catch(function(e) { console.warn('inv update:', e.message); });
       } else {

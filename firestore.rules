@@ -13,10 +13,11 @@ service cloud.firestore {
     }
     function isAdmin(cid) { return isMember(cid) && 'admin' in get(memberDoc(cid)).data.roles; }
     function OWNED() { return ['saved_workorder', 'pending_lots', 'invoices']; }
-    function ADMIN_ONLY() { return ['site_maps', 'site_docs', 'model_masters']; }
-    function GUARDED() { return ['saved_workorder', 'pending_lots', 'invoices', 'site_maps', 'site_docs', 'model_masters']; }
-    function LOCKED() { return ['members', 'staff', 'meta', 'activity_log', 'pending_review', 'ai_usage',
-      'saved_workorder', 'pending_lots', 'invoices', 'site_maps', 'site_docs', 'model_masters']; }
+    function ADMIN_ONLY() { return ['site_maps', 'site_docs', 'model_masters', 'site_info']; }
+    function GUARDED() { return ['saved_workorder', 'pending_lots', 'invoices', 'site_maps', 'site_docs', 'model_masters', 'site_info']; }
+    function PRIVATE() { return ['members', 'ai_usage', 'logbook', 'geo_cache', 'dist_cache']; }
+    function LOCKED() { return ['members', 'staff', 'meta', 'activity_log', 'pending_review', 'ai_usage', 'logbook', 'geo_cache', 'dist_cache',
+      'saved_workorder', 'pending_lots', 'invoices', 'site_maps', 'site_docs', 'model_masters', 'site_info']; }
     function myName(cid) { return get(memberDoc(cid)).data.username; }
     // A record belongs to the person it's filed under (installerUser), or for older records to whoever saved it (_owner).
     function owns(cid, d) {
@@ -88,6 +89,15 @@ service cloud.firestore {
       }
 
       // AI use per person per day. Written by the server, read by admins.
+      // Driving log: private to the person. Admins see only the summary (days logged), never the days or home address.
+      match /logbook/{uid} {
+        allow read: if isMember(cid) && (request.auth.uid == uid || isAdmin(cid));
+        allow write: if isMember(cid) && request.auth.uid == uid;
+        match /{sub}/{docId} {
+          allow read, write: if isMember(cid) && request.auth.uid == uid;
+        }
+      }
+
       match /ai_usage/{docId} {
         allow read: if isAdmin(cid) || platform();
         allow write: if false;
@@ -96,7 +106,7 @@ service cloud.firestore {
       // Everything else: jobs, clients, lot tasks and flags, masters, measures, assignments, calendar...
       // Any member adds and changes; only admins delete or trash (assignments clear themselves as work is done).
       match /{coll}/{docId=**} {
-        allow read: if !(coll in ['members', 'ai_usage']) && (isMember(cid) || platform());
+        allow read: if !(coll in PRIVATE()) && (isMember(cid) || platform());
         allow create: if isMember(cid) && !(coll in LOCKED());
         allow update: if isMember(cid) && !(coll in LOCKED()) && (isAdmin(cid) || !trashing());
         allow delete: if !(coll in LOCKED()) && (isAdmin(cid) || (coll == 'assignments' && isMember(cid)));

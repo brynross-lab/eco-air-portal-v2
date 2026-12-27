@@ -12,6 +12,9 @@
     },
     "api/admin.js": {
       "maxDuration": 30
+    },
+    "api/distance.js": {
+      "maxDuration": 60
     }
   },
   "headers": [

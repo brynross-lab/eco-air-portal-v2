@@ -189,7 +189,7 @@ function openCompany(c,u,platform){
 function boot(){
   showOnly('app');
   TAB='home';renderScreen();
-  loadAll();
+  loadAll().then(function(){if(typeof loadLogbook==='function')return loadLogbook().then(function(){changed();lbAutoCheckIn();});}).catch(function(e){console.warn('log book',e&&e.message);});
   if(typeof preloadTools==='function')preloadTools();
   if(typeof checkEstimatorHash==='function')setTimeout(checkEstimatorHash,300);
 }

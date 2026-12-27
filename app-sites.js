@@ -220,7 +220,8 @@ function siteMapTab(site,map){
     +'<p class="s site-sum">'+stageLegend(site,map).split('<p class="s site-sum">')[1]
     +(admin?'<div class="strip" style="margin-top:12px"><button class="btn '+(MAPV.edit?'':'ghost ')+'mini" onclick="App.toggleEdit()">'+(MAPV.edit?'Done marking lots':'Mark lots')+'</button>'
       +(!map._closed?'<button class="btn ghost mini" onclick="App.closeSite(\''+h(map._id)+'\')">Close site</button>':'')
-      +'<button class="btn ghost mini" onclick="App.uploadMap(R('+reg(site.builder)+'),R('+reg(site.site)+'))">Add another plan</button></div>':'');
+      +'<button class="btn ghost mini" onclick="App.uploadMap(R('+reg(site.builder)+'),R('+reg(site.site)+'))">Add another plan</button>'
+      +'<button class="btn ghost mini" onclick="App.siteAddress(R('+reg(site.builder)+'),R('+reg(site.site)+'))">'+(typeof siteAddress==='function'&&siteAddress(siteKey(site.builder,site.site))?'Site address':'Add site address')+'</button></div>':'');
 }
 App.toggleEdit=function(){MAPV.edit=!MAPV.edit;MAPV.poly=[];MAPV.bld=[];MAPV.drafts=[];MAPV.reshape=null;SV.sel=null;renderScreen();};
 function siteLotsTab(site,map){
@@ -764,7 +765,7 @@ App.assignTask=async function(ti,name){
 };
 App.taskDone=async function(ti,done){
   var c=lotCtx();if(!c)return;var key=c.e.key,ld=lotDataFor(key,c.map._id),task=ld.tasks[ti];if(!task)return;
-  task.status=done?'complete':(task.assignedTo?'assigned':'unassigned');task.completedAt=done?new Date().toISOString():'';ld._updatedAt=new Date().toISOString();
+  task.status=done?'complete':(task.assignedTo?'assigned':'unassigned');task.completedAt=done?new Date().toISOString():'';task.completedBy=done?meUser():'';ld._updatedAt=new Date().toISOString();
   if(await save(function(){return DB.collection('lot_data').doc(key).set(ld);}))D.lotData[key]=ld;changed();
 };
 

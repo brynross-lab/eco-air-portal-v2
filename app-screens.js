@@ -74,6 +74,7 @@ SCREENS.home = function(){
   var html='<p class="date">'+new Date().toLocaleDateString('en-CA',{weekday:'long',month:'long',day:'numeric'})+'</p><h1>'+h(greet+(first?', '+first:''))+'</h1>';
   html+=searchBar();
   if(!D.loaded&&!D.wos.length)return html+'<div class="blk"><div class="card"><p class="empty">Loading your work…</p></div></div>';
+  html+=(typeof lbHomeCard==='function'?lbHomeCard():'');
   if(!isAdm())return html+staffHome();
   // the site maps come first: most of the day starts from a lot on a plan
   if(typeof homeSites==='function')html+=homeSites();
@@ -234,7 +235,9 @@ SCREENS.more = function(){
     +row('Jobs and clients','App.jobs()',pl(D.jobs.filter(jobVisible).length,'job'))
     +row('Flags','App.flags()',pl(openFlags().length,'open flag'))
     +(isAdm()?row('Approvals','App.approvals()','Work order edits and share requests',approvalCount()||''):'')
+    +row('My driving log','App.logbook()','Every workday\'s drive, for taxes')
     +(isAdm()?row('People','App.staff()','Invite staff, roles, removing access'):'')
+    +(isAdm()?row('Driving logs','App.logbooks()','Who\'s keeping theirs, and site addresses'):'')
     +(isAdm()?row('Company settings','App.branding()','Name, logo, colour and AI limits'):'')
     +(isAdm()?row('Price rates','App.prices()',(S.prices&&S.prices.effectiveDate?'Effective '+S.prices.effectiveDate:'Rate tiers and line prices')):'')
     +(isAdm()?row('Match names to people','App.matchNames()',(function(){var n=typeof unmatchedCount==='function'?unmatchedCount():0;return n?pl(n,'name')+' not matched yet':'Every WO and invoice under a profile';})()):'')

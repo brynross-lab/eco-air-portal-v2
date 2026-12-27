@@ -26,5 +26,5 @@ window.EA_CONFIG = {
   },
 
   // Screens not rebuilt yet (branding, price rates, trash, merging builders) link here.
-  LEGACY_PORTAL_URL: "https://eco-air-portal.vercel.app/"
+  LEGACY_PORTAL_URL: ""
 };

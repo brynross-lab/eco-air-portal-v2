@@ -236,6 +236,7 @@ SCREENS.more = function(){
     +(isAdm()?row('Approvals','App.approvals()','Work order edits and share requests',approvalCount()||''):'')
     +(isAdm()?row('People','App.staff()','Invite staff, roles, removing access'):'')
     +(isAdm()?row('Company settings','App.branding()','Name, logo, colour and AI limits'):'')
+    +(isAdm()?row('Price rates','App.prices()',(S.prices&&S.prices.effectiveDate?'Effective '+S.prices.effectiveDate:'Rate tiers and line prices')):'')
     +(isAdm()?row('Match names to people','App.matchNames()',(function(){var n=typeof unmatchedCount==='function'?unmatchedCount():0;return n?pl(n,'name')+' not matched yet':'Every WO and invoice under a profile';})()):'')
     +(CURRENT_USER&&CURRENT_USER.platform?row('Move old data in','App.migrate()','One time, on cut-over day'):'')
     +(typeof MY_COMPANIES!=='undefined'&&MY_COMPANIES.length>1?MY_COMPANIES.filter(function(c){return !COMPANY||c.id!==COMPANY.id;}).map(function(c){return row('Switch to '+h(c.company.name||c.id),'App.switchCompany(\''+h(c.id)+'\')','');}).join(''):'')

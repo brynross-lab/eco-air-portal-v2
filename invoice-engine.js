@@ -1416,13 +1416,9 @@ async function buildInvoicePDF() {
 }
 
 
-/* Invoice numbers run per person, handed out one at a time so two invoices never share a number:
- * INV-BRYN-0001, INV-BRYN-0002 ... Falls back to the old time-based number if the database can't be reached. */
+/* Invoice numbers run per person and are handed out by the server, so two invoices never share a number:
+ * INV-BRYN-0001, INV-BRYN-0002 ... Falls back to the old time-based number if the server can't be reached. */
 async function nextInvoiceNumber(){
-  var who=String(CURRENT_USER&&CURRENT_USER.username||'X').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,10)||'X';
-  try{
-    var ref=DB.collection('meta').doc('counters'),field='inv_'+who,num=0;
-    await DB.runTransaction(async function(tx){var d=await tx.get(ref);var cur=(d.exists&&d.data()[field])||0;num=cur+1;var u={};u[field]=num;tx.set(ref,u,{merge:true});});
-    return 'INV-'+who+'-'+String(num).padStart(4,'0');
-  }catch(e){console.warn('invoice number:',e&&e.message);return 'INV-'+String(Date.now()).slice(-6);}
+  try{var r=await api('nextNumber',{cid:COMPANY.id,kind:'invoice'});return r.number;}
+  catch(e){console.warn('invoice number:',e&&e.message);return 'INV-'+String(Date.now()).slice(-6);}
 }

@@ -53,14 +53,25 @@ App.start = async function(){
   if(typeof firebase==='undefined'||!firebase.auth){bootMsg('Could not load Firebase. Check the internet connection and reload.');return;}
   try{
     if(!firebase.apps.length)firebase.initializeApp(EA.FIREBASE);
+    // Bot protection (App Check): switched on once a reCAPTCHA site key is set in config.js.
+    if(EA.APP_CHECK_SITE_KEY&&firebase.appCheck){try{firebase.appCheck().activate(new firebase.appCheck.ReCaptchaEnterpriseProvider(EA.APP_CHECK_SITE_KEY),true);}catch(e){console.warn('App Check',e&&e.message);}}
     FS=firebase.firestore();DB=FS;AUTH=firebase.auth();
     try{RAW_STORAGE=firebase.storage();STORAGE=RAW_STORAGE;}catch(e){RAW_STORAGE=null;STORAGE=null;}
     installWriteGuard();
   }catch(e){bootMsg('Could not connect: '+e.message);return;}
   window.addEventListener('message',portalMessage);
   clearSession();   // the old username session is no longer used
-  AUTH.onAuthStateChanged(function(u){if(u)enterAs(u);else showLogin();});
+  AUTH.onAuthStateChanged(function(u){
+    if(u&&idleTooLong()){AUTH.signOut();return;}
+    if(u)enterAs(u);else showLogin();
+  });
+  ['click','keydown','touchstart'].forEach(function(ev){document.addEventListener(ev,markActive,{passive:true});});
 };
+
+// A device left signed in and unused for two weeks signs itself out.
+var IDLE_KEY='ea2_last_active',IDLE_MS=14*24*3600*1000,_lastMark=0;
+function markActive(){var n=Date.now();if(n-_lastMark<60000)return;_lastMark=n;try{localStorage.setItem(IDLE_KEY,String(n));}catch(e){}}
+function idleTooLong(){try{var t=parseInt(localStorage.getItem(IDLE_KEY)||'0',10);return t>0&&Date.now()-t>IDLE_MS;}catch(e){return false;}}
 
 function bootMsg(text,extra){
   showOnly('boot');
@@ -123,6 +134,7 @@ var _signOutBtn='<p style="margin-top:14px"><button class="btn ghost" style="bac
 
 /* ───────────────────────── after sign-in: which company ───────────────────────── */
 async function enterAs(u){
+  markActive();
   bootMsg('Signing in…');
   try{
     var tok=await u.getIdTokenResult(true);
@@ -222,18 +234,20 @@ function coTitle(){return COMPANY&&COMPANY.name?String(COMPANY.name):'Eco Air';}
 function coInvoiceName(){return COMPANY&&COMPANY.id!=='ecoair'&&COMPANY.name?String(COMPANY.name).toUpperCase():'ECO AIR';}
 
 App.branding=function(){
-  push({type:'branding',d:{name:COMPANY.name||'',color:brandOf(COMPANY).color},file:null,preview:COMPANY.logoUrl||(COMPANY.id==='ecoair'?'eco-air-logo.png':'')});
+  push({type:'branding',d:{name:COMPANY.name||'',color:brandOf(COMPANY).color,aiDailyCap:COMPANY.aiDailyCap||40,aiDailyCapAdmin:COMPANY.aiDailyCapAdmin||150},file:null,preview:COMPANY.logoUrl||(COMPANY.id==='ecoair'?'eco-air-logo.png':'')});
 };
 SHEETS.branding=function(e){
   var b={name:e.d.name||COMPANY.id,color:e.d.color,logoUrl:e.preview,cairn:false};
   var prev=brandOf({id:COMPANY.id,name:b.name,color:b.color,logoUrl:e.preview});
-  return {title:'Company branding',
+  return {title:'Company settings',
     body:'<div class="sec"><p class="s">Your staff see this in the app and on the sign-in page of their phones and computers.</p>'
       +fld('Company name','name')
       +'<label class="field">Main colour<input type="color" value="'+h(e.d.color)+'" onchange="App.setD(\'color\',this.value);rerender()" style="height:48px;padding:4px"></label>'
       +'<label class="field">Logo (PNG or SVG, ideally white or light on a transparent background)<input type="file" accept="image/png,image/svg+xml,image/jpeg,image/webp" onchange="App.pickLogo(this)"></label>'
       +'<div class="brand-prev" style="background:'+h(prev.dark)+'">'+(prev.logoUrl?'<img src="'+h(prev.logoUrl)+'" alt="Logo preview" style="max-width:260px;max-height:90px">':'<span style="color:#fff;font-weight:800;font-size:28px;letter-spacing:.04em">'+h(b.name)+'</span>')+'</div>'
-      +'<p class="s">Buttons and highlights use the main colour. The sign-in page uses a darker shade of it.</p></div>',
+      +'<p class="s">Buttons and highlights use the main colour. The sign-in page uses a darker shade of it.</p></div>'
+      +'<div class="sec"><h3>AI limits</h3><p class="s">How many times each person can use the AI tools per day. Stops a lost login or a stuck page running up the bill.</p>'
+      +fld('Staff, uses per day','aiDailyCap','number')+fld('Admins, uses per day','aiDailyCapAdmin','number')+'</div>',
     foot:'<button class="btn ghost" onclick="App.pop()">Cancel</button><button class="btn" id="brBtn" onclick="App.saveBranding()">Save</button>'};
 };
 App.pickLogo=function(inp){
@@ -246,7 +260,7 @@ App.saveBranding=async function(){
   var name=String(d.name||'').trim();if(!name)return rerender('Enter the company name.');
   if(btn){btn.disabled=true;btn.textContent='Saving…';}
   try{
-    var upd={name:name,color:d.color};
+    var upd={name:name,color:d.color,aiDailyCap:Math.max(1,parseInt(d.aiDailyCap,10)||40),aiDailyCapAdmin:Math.max(1,parseInt(d.aiDailyCapAdmin,10)||150)};
     if(e.file){
       if(!STORAGE)throw new Error('File storage is not available.');
       var ext=(e.file.name.match(/\.[a-z0-9]+$/i)||['.png'])[0].toLowerCase();
@@ -346,6 +360,7 @@ SHEETS.memberDetail=function(e){
   return {title:m.name,sub:m.email+' · @'+m.username,
     body:'<div class="sec">'+roleChecks(e)+typeSelect(e)+'<button class="btn" onclick="App.saveMember()">Save</button></div>'
       +'<div class="sec"><h3>Password</h3><p class="s">Sends them an email with a link to set a new password. You never see or choose their password.</p><button class="btn ghost" onclick="App.resendLink()">Email a set-password link</button></div>'
+      +'<div class="sec"><h3>Lost phone or shared device?</h3><p class="s">Signs '+h(m.name)+' out of every phone and computer within the hour. They sign back in with their password.</p><button class="btn ghost" onclick="App.signOutEverywhere()">Sign out everywhere</button></div>'
       +(!self?'<div class="sec">'+(on?'<button class="btn danger wide" onclick="App.setActive(false)">Remove '+h(m.name)+'</button><p class="s">They can no longer sign in to this company. Their work stays.</p>'
         :'<button class="btn wide" onclick="App.setActive(true)">Give '+h(m.name)+' access again</button>')+'</div>':'')};
 };
@@ -357,6 +372,11 @@ App.saveMember=async function(){
 App.resendLink=async function(){
   var m=D.members.find(function(x){return x.uid===curSheet().uid;});if(!m)return;
   try{await AUTH.sendPasswordResetEmail(m.email);showToast('Sent a set-password link to '+m.email);}catch(x){showToast('Could not send: '+x.message,true);}
+};
+App.signOutEverywhere=async function(){
+  var e=curSheet();
+  try{await api('update',{cid:COMPANY.id,uid:e.uid,signOut:true});showToast('Signed out everywhere. It takes effect within the hour.');}
+  catch(x){showToast('Could not do that: '+x.message,true);}
 };
 App.setActive=async function(on){
   var e=curSheet(),m=D.members.find(function(x){return x.uid===e.uid;});

@@ -13,6 +13,8 @@
 window.EA_CONFIG = {
   READ_ONLY: false,
 
+  // Bot protection: paste the reCAPTCHA Enterprise site key from Firebase → App Check here to switch it on.
+  APP_CHECK_SITE_KEY: '',
   FIREBASE: {
     apiKey: "AIzaSyDd96GHh5CP3SFyK5mjyhn_7XdPqV1h2AI",
     authDomain: "ecoair-portal.firebaseapp.com",

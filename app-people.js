@@ -42,9 +42,8 @@ function linkWOToProfile(wo){
 function linkInvoiceToProfile(inv){
   if(!inv)return inv;
   var fix=function(n){var p=personOf(n);return p&&p.username!==NOPERSON_KEY?p:null;};
-  var p=fix(inv.installer);
-  if(p){inv.installer=p.name;inv.installerUser=p.username;}
-  else if(!isAdm()){inv.installer=meName();inv.installerUser=meUser();}
+  if(!isAdm()){inv.installer=meName();inv.installerUser=meUser();}
+  else{var p=fix(inv.installer);if(p){inv.installer=p.name;inv.installerUser=p.username;}}
   (inv.lots||[]).forEach(function(l){var q=fix(l.installer);if(q){l.installer=q.name;l.installerUser=q.username;}});
   (inv.payees||[]).forEach(function(x){var q=fix(x.name);if(q){x.name=q.name;x.user=q.username;}});
   return inv;

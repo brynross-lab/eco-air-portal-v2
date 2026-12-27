@@ -8,10 +8,14 @@ service firebase.storage {
         && firestore.exists(/databases/(default)/documents/companies/$(cid)/members/$(request.auth.uid))
         && firestore.get(/databases/(default)/documents/companies/$(cid)/members/$(request.auth.uid)).data.active == true;
     }
+    function isAdmin(cid) {
+      return isMember(cid)
+        && 'admin' in firestore.get(/databases/(default)/documents/companies/$(cid)/members/$(request.auth.uid)).data.roles;
+    }
     match /companies/{cid}/{all=**} {
       allow read: if isMember(cid);
       allow create, update: if isMember(cid) && request.resource.size < 50 * 1024 * 1024;
-      allow delete: if isMember(cid);
+      allow delete: if isAdmin(cid);
     }
   }
 }

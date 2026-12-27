@@ -5,7 +5,8 @@
  *   ensure         { email }                                    no sign-in needed; see below
  *   createCompany  { cid, name, color?, adminUsername? }        platform admins only
  *   invite         { cid, email, name, roles, type, username? } company admins
- *   update         { cid, uid, roles?, type?, name?, active? }  company admins
+ *   update         { cid, uid, roles?, type?, name?, active?, signOut? }  company admins
+ *   nextNumber     { cid, kind: 'invoice' | 'job' }             any active member
  *
  * "ensure" lets a platform admin (an email in PLATFORM_ADMINS) get an account the first time:
  * it creates the account with no password, then the sign-in page sends the set-password email.
@@ -151,8 +152,34 @@ async function update(tok, b) {
   batch.set(F.db().doc(`companies/${cid}/members/${uid}`), next);
   batch.set(F.db().doc(`companies/${cid}/staff/${next.username}`), staffRecord(next), { merge: true });
   await batch.commit();
-  if (next.active === false) await F.auth().revokeRefreshTokens(uid).catch(() => {});
+  if (next.active === false || b.signOut) await F.auth().revokeRefreshTokens(uid).catch(() => {});
   return { ok: true };
+}
+
+// Invoice and job numbers are handed out here, one at a time, so nobody can reset or reuse them.
+async function nextNumber(tok, b) {
+  const cid = F.checkCid(b.cid);
+  const m = await F.activeMember(cid, tok.uid);
+  if (!m && !F.isPlatform(tok)) throw F.httpError(403, 'Your account is not active in this company.');
+  const ref = F.db().doc(`companies/${cid}/meta/counters`);
+  if (b.kind === 'invoice') {
+    const who = String((m && m.username) || 'x').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10) || 'X';
+    const field = 'inv_' + who;
+    const n = await F.db().runTransaction(async tx => {
+      const d = await tx.get(ref); const cur = (d.exists && d.data()[field]) || 0;
+      tx.set(ref, { [field]: cur + 1 }, { merge: true }); return cur + 1;
+    });
+    return { ok: true, number: 'INV-' + who + '-' + String(n).padStart(4, '0') };
+  }
+  if (b.kind === 'job') {
+    const n = await F.db().runTransaction(async tx => {
+      const d = await tx.get(ref); const cur = (d.exists && d.data().jobCounter) || 1000;
+      tx.set(ref, { jobCounter: cur + 1 }, { merge: true }); return cur + 1;
+    });
+    const prefix = cid === 'ecoair' ? 'ECO' : cid.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+    return { ok: true, number: prefix + '-' + n };
+  }
+  throw F.httpError(400, 'Unknown number kind.');
 }
 
 module.exports = F.wrap(async (req, res) => {
@@ -163,5 +190,6 @@ module.exports = F.wrap(async (req, res) => {
   if (b.action === 'createCompany') return F.send(res, 200, await createCompany(tok, b));
   if (b.action === 'invite') return F.send(res, 200, await invite(tok, b));
   if (b.action === 'update') return F.send(res, 200, await update(tok, b));
+  if (b.action === 'nextNumber') return F.send(res, 200, await nextNumber(tok, b));
   F.send(res, 400, { ok: false, error: 'Unknown action.' });
 });

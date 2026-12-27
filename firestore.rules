@@ -12,6 +12,20 @@ service cloud.firestore {
       return signedIn() && exists(memberDoc(cid)) && get(memberDoc(cid)).data.active == true;
     }
     function isAdmin(cid) { return isMember(cid) && 'admin' in get(memberDoc(cid)).data.roles; }
+    function OWNED() { return ['saved_workorder', 'pending_lots', 'invoices']; }
+    function ADMIN_ONLY() { return ['site_maps', 'site_docs', 'model_masters']; }
+    function GUARDED() { return ['saved_workorder', 'pending_lots', 'invoices', 'site_maps', 'site_docs', 'model_masters']; }
+    function LOCKED() { return ['members', 'staff', 'meta', 'activity_log', 'pending_review', 'ai_usage',
+      'saved_workorder', 'pending_lots', 'invoices', 'site_maps', 'site_docs', 'model_masters']; }
+    function myName(cid) { return get(memberDoc(cid)).data.username; }
+    // A record belongs to the person it's filed under (installerUser), or for older records to whoever saved it (_owner).
+    function owns(cid, d) {
+      return d.get('installerUser', d.get('_owner', '')) == myName(cid);
+    }
+    // Moving something to the trash counts as deleting it.
+    function trashing() {
+      return request.resource.data.get('_deleted', false) == true && resource.data.get('_deleted', false) != true;
+    }
 
     // Your own profile: which companies you belong to.
     match /users/{uid} {
@@ -23,7 +37,7 @@ service cloud.firestore {
     match /companies/{cid} {
       allow read: if isMember(cid) || platform();
       allow update: if isAdmin(cid)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'color', 'logoUrl', 'address', 'hst', 'legalName']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'color', 'logoUrl', 'address', 'hst', 'legalName', 'aiDailyCap', 'aiDailyCapAdmin']);
       allow create, delete: if false;
 
       // Who is in the company. Server only.
@@ -38,17 +52,17 @@ service cloud.firestore {
         allow write: if false;
       }
 
-      // Settings. Price book, branding and AI rules: admins only. The builder/site lists,
-      // the names list and the number counters are updated by everyday work, so any member.
+      // Settings. Price book, branding, AI rules and the name map: admins only. The builder/site
+      // lists and the names list are updated by everyday work, so any member. Number counters: server only.
       match /meta/{metaId} {
         allow read: if isMember(cid) || platform();
-        allow write: if isMember(cid) && (metaId in ['lists', 'staff_names', 'counters'] || isAdmin(cid));
+        allow write: if isMember(cid) && (metaId in ['lists', 'staff_names'] || isAdmin(cid)) && metaId != 'counters';
       }
 
       // The activity log can be added to, never changed or deleted.
       match /activity_log/{entryId} {
         allow read: if isMember(cid) || platform();
-        allow create: if isMember(cid);
+        allow create: if isMember(cid) && request.resource.data.user == myName(cid);
         allow update, delete: if false;
       }
 
@@ -59,11 +73,33 @@ service cloud.firestore {
         allow update, delete: if isAdmin(cid);
       }
 
-      // Everything else the company keeps: jobs, work orders, lots, invoices...
+      // Work orders, their pending copies and invoices: staff create and change only their own,
+      // and can't hand them to someone else. Only admins delete or trash them, or touch anyone's.
+      // Site maps, lot outlines, site documents and model masters: admins only.
+      match /{coll}/{docId} {
+        allow read: if coll in GUARDED() && (isMember(cid) || platform());
+        allow create: if (coll in OWNED() && isMember(cid)
+            && (isAdmin(cid) || request.resource.data.get('installerUser', '') == myName(cid)))
+          || (coll in ADMIN_ONLY() && isAdmin(cid));
+        allow update: if (coll in OWNED() && isMember(cid)
+            && (isAdmin(cid) || (owns(cid, resource.data) && request.resource.data.get('installerUser', myName(cid)) == myName(cid) && !trashing())))
+          || (coll in ADMIN_ONLY() && isAdmin(cid));
+        allow delete: if coll in GUARDED() && isAdmin(cid);
+      }
+
+      // AI use per person per day. Written by the server, read by admins.
+      match /ai_usage/{docId} {
+        allow read: if isAdmin(cid) || platform();
+        allow write: if false;
+      }
+
+      // Everything else: jobs, clients, lot tasks and flags, masters, measures, assignments, calendar...
+      // Any member adds and changes; only admins delete or trash (assignments clear themselves as work is done).
       match /{coll}/{docId=**} {
-        allow read: if coll != 'members' && (isMember(cid) || platform());
-        allow write: if isMember(cid)
-          && !(coll in ['members', 'staff', 'meta', 'activity_log', 'pending_review']);
+        allow read: if !(coll in ['members', 'ai_usage']) && (isMember(cid) || platform());
+        allow create: if isMember(cid) && !(coll in LOCKED());
+        allow update: if isMember(cid) && !(coll in LOCKED()) && (isAdmin(cid) || !trashing());
+        allow delete: if !(coll in LOCKED()) && (isAdmin(cid) || (coll == 'assignments' && isMember(cid)));
       }
     }
 

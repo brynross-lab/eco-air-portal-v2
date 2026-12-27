@@ -235,7 +235,7 @@ SCREENS.more = function(){
     +row('Flags','App.flags()',pl(openFlags().length,'open flag'))
     +(isAdm()?row('Approvals','App.approvals()','Work order edits and share requests',approvalCount()||''):'')
     +(isAdm()?row('People','App.staff()','Invite staff, roles, removing access'):'')
-    +(isAdm()?row('Company branding','App.branding()','Name, logo and colour'):'')
+    +(isAdm()?row('Company settings','App.branding()','Name, logo, colour and AI limits'):'')
     +(isAdm()?row('Match names to people','App.matchNames()',(function(){var n=typeof unmatchedCount==='function'?unmatchedCount():0;return n?pl(n,'name')+' not matched yet':'Every WO and invoice under a profile';})()):'')
     +(CURRENT_USER&&CURRENT_USER.platform?row('Move old data in','App.migrate()','One time, on cut-over day'):'')
     +(typeof MY_COMPANIES!=='undefined'&&MY_COMPANIES.length>1?MY_COMPANIES.filter(function(c){return !COMPANY||c.id!==COMPANY.id;}).map(function(c){return row('Switch to '+h(c.company.name||c.id),'App.switchCompany(\''+h(c.id)+'\')','');}).join(''):'')
@@ -424,9 +424,8 @@ App.editJob=async function(id){
 };
 async function generateMasterNumber(){
   try{
-    var ref=DB.collection('meta').doc('counters'),num;
-    await DB.runTransaction(async function(tx){var doc=await tx.get(ref);var cur=doc.exists?(doc.data().jobCounter||1000):1000;num=cur+1;tx.set(ref,{jobCounter:num},{merge:true});});
-    return 'ECO-'+num;
+    var r=await api('nextNumber',{cid:COMPANY.id,kind:'job'});
+    return r.number;
   }catch(e){return 'ECO-'+Date.now().toString().slice(-4);}
 }
 function fld(label,key,type,ph){var e=window._E||curSheet();return '<label class="field">'+label+'<input type="'+(type||'text')+'" value="'+h(e.d[key]==null?'':e.d[key])+'" placeholder="'+h(ph||'')+'" oninput="App.setD(\''+key+'\',this.value)"></label>';}

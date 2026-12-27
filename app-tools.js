@@ -41,10 +41,15 @@ async function openToolCore(key,title,docType,client,jobId){
   var html;_measureEditing=null;
   try{html=await loadTool(key);}catch(e){showToast('Could not load the '+title+'. Check the connection and try again.',true);return;}
   if(SKINNED[key]){var skin=await loadSkin();if(skin)html=html.replace('</head>','<style id="v2-skin">'+skin+'</style></head>');}
-  // The estimate tool has its own connection to an older Firebase project. Eco Air keeps using it
-  // (its old estimate numbers live there); every other company saves estimates inside its own space.
-  if(key==='estimate'&&COMPANY&&COMPANY.id!=='ecoair'){
-    html=html.replace(/const fbApp = firebase\.initializeApp\(\{[\s\S]*?\}\);\s*const db = firebase\.firestore\(fbApp\);/,'const db = window.parent.DB;');
+  // Estimates live inside the company. Eco Air's older estimates sit in a separate, older Firebase
+  // project: the first time an admin opens the estimate tool, they're copied in, then that project
+  // is never used again and can be deleted.
+  if(key==='estimate'&&COMPANY){
+    var moved=COMPANY.id!=='ecoair';
+    if(!moved){var mv=await getSafe(DB.collection('meta').doc('estimates_moved').get(),'estimates moved');moved=!!(mv&&mv.exists);}
+    var initRe=/const fbApp = firebase\.initializeApp\(\{[\s\S]*?\}\);\s*const db = firebase\.firestore\(fbApp\);/;
+    if(moved||!isAdm())html=html.replace(initRe,'const db = window.parent.DB;');
+    else html=html.replace(initRe,function(m){return m+'\n(async function(){var P=window.parent;try{var s=await db.collection("estimates").get();var n=0;for(const d of s.docs){await P.DB.collection("estimates").doc(d.id).set(d.data(),{merge:true});n++;}await P.DB.collection("meta").doc("estimates_moved").set({at:new Date().toISOString(),count:n,by:P.meName()});P.showToast(n+" old estimates copied into "+P.coTitle()+". Close and reopen the estimate tool.");}catch(e){console.warn("estimate copy",e);P.showToast("Could not copy the old estimates: "+e.message,true);}})();';});
   }
   // every builder prints the signed-in company's name on its paperwork
   html=html.replace('<head>','<head><scr'+'ipt>window.CO_NAME=function(){try{return window.parent.coInvoiceName();}catch(e){return "ECO AIR";}};window.CO_TITLE=function(){try{return window.parent.coTitle();}catch(e){return "Eco Air";}};</scr'+'ipt>');

@@ -25,9 +25,28 @@ function fail(res, status, message) {
 // The caller must be signed in and an active member of the company they say they're working in.
 async function isMember(req) {
   const tok = await F.caller(req);
-  if (F.isPlatform(tok)) return true;
   const cid = F.checkCid(req.headers['x-ea-company']);
-  return !!(await F.activeMember(cid, tok.uid));
+  const m = await F.activeMember(cid, tok.uid);
+  if (!m && !F.isPlatform(tok)) return false;
+  await countUse(cid, tok.uid, m);
+  return true;
+}
+
+// Per-person daily cap. The company can set its own numbers (aiDailyCap for staff,
+// aiDailyCapAdmin for admins); otherwise AI_DAILY_CAP / AI_DAILY_CAP_ADMIN, otherwise 40 / 150.
+async function countUse(cid, uid, m) {
+  const co = await F.db().doc(`companies/${cid}`).get();
+  const c = co.exists ? co.data() : {};
+  const admin = !!(m && (m.roles || []).includes('admin'));
+  const num = (v, d) => { const n = parseInt(v, 10); return n > 0 ? n : d; };
+  const cap = admin ? num(c.aiDailyCapAdmin, num(process.env.AI_DAILY_CAP_ADMIN, 150)) : num(c.aiDailyCap, num(process.env.AI_DAILY_CAP, 40));
+  const day = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Toronto' });
+  const ref = F.db().doc(`companies/${cid}/ai_usage/${uid}_${day}`);
+  await F.db().runTransaction(async tx => {
+    const d = await tx.get(ref); const used = (d.exists && d.data().count) || 0;
+    if (used >= cap) throw F.httpError(429, `You've used today's AI limit (${cap}). It resets at midnight.`);
+    tx.set(ref, { uid, day, count: used + 1, name: (m && m.name) || '', last: new Date().toISOString() }, { merge: true });
+  });
 }
 
 // Only pass through one user message made of images and text (what the builders send).

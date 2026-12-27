@@ -886,7 +886,7 @@ function updExtra(sel,saved=null){
                   </select>`;
     if(saved){const s2=ed.querySelector('.v2');if(s2&&saved.v2)s2.value=saved.v2;}
   } else if(sel.value==='Custom'){
-    ed.innerHTML=`<input class="v2" placeholder="Description…" style="flex:1;min-width:100px" value="${saved?.v2||''}">`;
+    ed.innerHTML=`<input class="v2" placeholder="Description…" style="flex:1;min-width:100px" value="${String(saved?.v2||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}">`;
     if(saved){const s2=ed.querySelector('.v2');if(s2&&saved.v2)s2.value=saved.v2;}
   } else if(sel.value==='Joist Lining'){
     ed.innerHTML=`<select class="v2">

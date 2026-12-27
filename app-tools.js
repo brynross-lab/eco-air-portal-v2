@@ -364,7 +364,7 @@ function portalMessage(e){
     var bArr=Array.from(bs).sort(),sArr=Array.from(ss).sort();
     if(bArr.length||sArr.length){
       if(!READ_ONLY&&(bArr.length!==(D.lists.builders||[]).length||sArr.length!==(D.lists.sites||[]).length))DB.collection('meta').doc('lists').set({builders:bArr,sites:sArr},{merge:true}).catch(function(){});
-      postToTool(Object.assign({},payload,{builders:bArr,sites:sArr,brand:Object.assign({},BRAND,{name:coInvoiceName()})}));
+      postToTool(Object.assign({},payload,{builders:cleanNames(bArr),sites:cleanNames(sArr),brand:Object.assign({},BRAND,{name:coInvoiceName()})}));
     }
     return;
   }
@@ -582,3 +582,6 @@ window.eaPlanLessons=async function(builder){
   if(parts.length)text+='\n\nYOUR PAST READS AND HOW THE ESTIMATOR CORRECTED THEM (newest first; same builder first). Learn the pattern behind each correction and do not repeat these mistakes:'+parts.join('')+'\n';
   return {text:text,count:count};
 };
+
+// Builder and site names typed by anyone in the company: strip characters that could be read as page code.
+function cleanNames(a){return (a||[]).map(function(x){return String(x==null?'':x).replace(/[<>"'`]/g,'').trim();}).filter(Boolean);}

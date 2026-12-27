@@ -319,8 +319,8 @@ window.addEventListener('message',function(e){
     }catch(ex){console.warn('Tool Firebase init:',ex.message);}
   }
   if(e.data.type==='PORTAL_DATA'){
-    if(e.data.builders){var bl=document.getElementById('es_blist');if(bl)bl.innerHTML=e.data.builders.map(function(b){return '<option value="'+b+'">';}).join('');}
-    if(e.data.sites){var sl=document.getElementById('es_slist');if(sl)sl.innerHTML=e.data.sites.map(function(s){return '<option value="'+s+'">';}).join('');}
+    if(e.data.builders){var bl=document.getElementById('es_blist');if(bl)bl.innerHTML=e.data.builders.map(function(b){return '<option value="'+String(b).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;')+'">';}).join('');}
+    if(e.data.sites){var sl=document.getElementById('es_slist');if(sl)sl.innerHTML=e.data.sites.map(function(s){return '<option value="'+String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;')+'">';}).join('');}
   }
   if(e.data.type==='GET_FORM_DATA'){
     var out={};
@@ -453,13 +453,13 @@ window.addEventListener('message',function(e){
     if(e.data.builders&&e.data.builders.length){
       ['ms_blist','es_blist','blist'].forEach(function(id){
         var el=document.getElementById(id);
-        if(el)el.innerHTML=e.data.builders.map(function(b){return '<option value="'+b+'">';}).join('');
+        if(el)el.innerHTML=e.data.builders.map(function(b){return '<option value="'+String(b).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;')+'">';}).join('');
       });
     }
     if(e.data.sites&&e.data.sites.length){
       ['ms_slist','es_slist','slist'].forEach(function(id){
         var el=document.getElementById(id);
-        if(el)el.innerHTML=e.data.sites.map(function(s){return '<option value="'+s+'">';}).join('');
+        if(el)el.innerHTML=e.data.sites.map(function(s){return '<option value="'+String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;')+'">';}).join('');
       });
     }
 

@@ -85,6 +85,20 @@ async function createCompany(tok, b) {
   return { ok: true, cid, admin: res };
 }
 
+// Someone could sign up with a staff member's email before they're invited, then inherit the
+// invite. If the account isn't in any company yet, reset its password and sign it out everywhere,
+// so only the person who receives the set-password email can get in.
+async function lockOutPreRegistered(u) {
+  if (u.customClaims && u.customClaims.platform) return;
+  const prof = await F.db().doc(`users/${u.uid}`).get();
+  const inAny = prof.exists && (prof.data().companies || []).length > 0;
+  if (inAny) return;
+  const hasPassword = (u.providerData || []).some(p => p.providerId === 'password') || !!u.passwordHash;
+  if (!hasPassword) return;
+  await F.auth().updateUser(u.uid, { password: require('crypto').randomBytes(24).toString('base64url') });
+  await F.auth().revokeRefreshTokens(u.uid).catch(() => {});
+}
+
 async function invite(tok, b) {
   const cid = F.checkCid(b.cid);
   await F.requireCompanyAdmin(tok, cid);
@@ -93,6 +107,7 @@ async function invite(tok, b) {
   const email = cleanEmail(b.email), name = cleanName(b.name), roles = cleanRoles(b.roles), type = cleanType(b.type);
   const u = await userFor(email, name);
   const existing = await F.member(cid, u.uid);
+  await lockOutPreRegistered(u);
   let username = existing && existing.username;
   if (b.username) {
     const want = String(b.username).trim().toLowerCase();
@@ -119,6 +134,11 @@ async function update(tok, b) {
   const uid = String(b.uid || '');
   const m = await F.member(cid, uid);
   if (!m) throw F.httpError(404, 'That person is not in this company.');
+  if (!F.isPlatform(tok)) {
+    const target = await F.auth().getUser(uid).catch(() => null);
+    if (target && target.customClaims && target.customClaims.platform)
+      throw F.httpError(403, 'Only a platform admin can change a platform admin\'s access.');
+  }
   const next = Object.assign({}, m);
   if (b.roles !== undefined) next.roles = cleanRoles(b.roles);
   if (b.type !== undefined) next.type = cleanType(b.type);

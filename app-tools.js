@@ -355,7 +355,7 @@ function portalMessage(e){
     var payload={type:'PORTAL_DATA',
       clients:D.clients.map(function(c){return {id:c.id,name:c.name,phone:c.phone,email:c.email,address:c.address,city:c.city,province:c.province,postal:c.postal,company:c.company};}),
       jobs:D.jobs.map(function(j){return {id:j.id,title:j.title,clientId:j.clientId,clientName:j.clientName,stage:j.stage,estimateValue:j.estimateValue};}),
-      builders:[],sites:[],fbconfig:null,prices:S.prices||null,allowAddSite:typeof isSolo==='function'&&isSolo()};
+      builders:[],sites:[],fbconfig:null,prices:S.prices||null,allowAddSite:typeof isSolo==='function'&&isSolo(),bieldStamp:typeof isSolo==='function'&&isSolo()};
     postToTool(payload);
     var bs=new Set(),ss=new Set();
     (D.lists.builders||[]).forEach(function(b){if(b)bs.add(b);});(D.lists.sites||[]).forEach(function(s){if(s)ss.add(s);});

@@ -6,6 +6,7 @@
 <title>Eco Air &#8212; Work Order Builder</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Barlow+Condensed:wght@700;800&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="../bield-stamp.js"></script>
 <style>
 html,body{height:100%;min-height:100vh;overflow-x:hidden}
 :root{--G:#1b5e38;--GD:#143f27;--GL:#F2F6F2;--MG:#C4D4C4;--bdr:#c8d2ca;--tx2:#3f5344;--tx3:#7a907e;--fn:"Inter",sans-serif}
@@ -237,6 +238,7 @@ window.addEventListener('message',function(e){
     }
     if(e.data.builders){['blist'].forEach(function(id){var el=document.getElementById(id);if(el)el.innerHTML=e.data.builders.map(function(b){return '<option value="'+String(b).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;')+'">';}).join('');});}
     if(e.data.sites){['slist'].forEach(function(id){var el=document.getElementById(id);if(el)el.innerHTML=e.data.sites.map(function(s){return '<option value="'+String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;')+'">';}).join('');});}
+    window.BIELD_STAMP=!!e.data.bieldStamp;   // free member paperwork says "Created with Bield"
     // Free member workspaces: "+ Add a new site" at the bottom of both lists opens the portal's Add a site form.
     if(e.data.allowAddSite){window._addSiteOpt=true;['blist','slist'].forEach(function(id){var el=document.getElementById(id);if(el&&el.innerHTML.indexOf(ADD_SITE_OPT)<0)el.innerHTML+='<option value="'+ADD_SITE_OPT+'">';});}
     if(e.data.prices) applyPrices(e.data.prices);

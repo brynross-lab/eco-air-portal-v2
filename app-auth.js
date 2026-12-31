@@ -199,34 +199,35 @@ function hasRole(r){return !!(CURRENT_USER&&(CURRENT_USER.roles||[]).indexOf(r)>
 
 /* ───────────────────────── company branding ─────────────────────────
  * Inside the app every company sees its own name, logo and colour. Before sign-in the device
- * shows the last company that signed in on it, or Cairn's own look on a device that's new. */
+ * shows the last company that signed in on it, or Bield's own look on a device that's new. */
 var BRAND_KEY='ea2_brand';
-var CAIRN_MARK='<svg width="34" height="38" viewBox="0 0 74 84" aria-hidden="true"><rect x="2" y="62" width="70" height="20" rx="10" fill="#EDE8DF"/><rect x="10" y="38" width="54" height="20" rx="10" fill="#EDE8DF"/><rect x="18" y="14" width="38" height="20" rx="10" fill="#F26B1D"/></svg>';
-var CAIRN_BRAND={id:'',name:'Cairn',logoUrl:'',color:'#2F3D44',dark:'#1F2A30',cairn:true};
+var BIELD_MARK='<svg width="46" height="42" viewBox="0 0 84 76" aria-hidden="true"><rect x="4" y="6" width="76" height="20" rx="9" fill="#C9A227" transform="rotate(-6 42 16)"/><rect x="8" y="30" width="26" height="44" rx="11" fill="#FFFFFF"/><rect x="51" y="25" width="25" height="49" rx="11" fill="#FFFFFF"/></svg>';
+// Bield keeps the v2 portal's own greens; the stone mark is what sets it apart from a company logo.
+var BIELD_BRAND={id:'',name:'Bield',logoUrl:'',color:'#1b5e38',dark:'#033824',platform:true};
 function shade(hex,f){var n=parseInt(hex.slice(1),16),r=n>>16,g=n>>8&255,b=n&255;var m=function(c){return Math.max(0,Math.min(255,Math.round(c*f)));};return '#'+[m(r),m(g),m(b)].map(function(c){return c.toString(16).padStart(2,'0');}).join('');}
 function brandOf(co){
-  if(!co)return CAIRN_BRAND;
-  if(co.kind==='solo')return Object.assign({},CAIRN_BRAND,{id:co.id});   // free member workspaces look like Cairn
+  if(!co)return BIELD_BRAND;
+  if(co.kind==='solo')return Object.assign({},BIELD_BRAND,{id:co.id});   // free member workspaces look like Bield
   var eco=co.id==='ecoair',ok=/^#[0-9a-f]{6}$/i.test(co.color||'');
-  var color=ok?co.color:(eco?'#1b5e38':CAIRN_BRAND.color);
+  var color=ok?co.color:(eco?'#1b5e38':BIELD_BRAND.color);
   return {id:co.id,name:co.name||co.id,logoUrl:co.logoUrl||(eco?'eco-air-logo.png':''),color:color,
-    dark:eco&&(!ok||co.color.toLowerCase()==='#1b5e38')?'#033824':(ok?shade(color,0.55):CAIRN_BRAND.dark)};
+    dark:eco&&(!ok||co.color.toLowerCase()==='#1b5e38')?'#033824':(ok?shade(color,0.55):BIELD_BRAND.dark)};
 }
-function cachedBrand(){try{var b=JSON.parse(localStorage.getItem(BRAND_KEY));return b&&b.name?b:null;}catch(e){return null;}}
+function cachedBrand(){try{var b=JSON.parse(localStorage.getItem(BRAND_KEY));if(b&&b.cairn)return BIELD_BRAND;return b&&b.name?b:null;}catch(e){return null;}}
 function applyBrand(b){
-  b=b||CAIRN_BRAND;
+  b=b||BIELD_BRAND;
   var root=document.documentElement.style;
   root.setProperty('--accent',b.color);root.setProperty('--accent-dark',b.dark);
   var logo=b.logoUrl?'<img src="'+h(b.logoUrl)+'" alt="'+h(b.name)+'">'
-    :'<span class="wm">'+(b.cairn?CAIRN_MARK+'CAIRN':h(b.name))+'</span>';
+    :'<span class="wm">'+(b.platform?BIELD_MARK+'BIELD':h(b.name))+'</span>';
   document.querySelectorAll('.co-logo').forEach(function(el){el.innerHTML=logo;});
-  var pw=document.getElementById('lgPowered');if(pw)pw.hidden=!!b.cairn;
+  var pw=document.getElementById('lgPowered');if(pw)pw.hidden=!!b.platform;
   var tabs=document.querySelector('.tabs');
   if(tabs){
     if(b.logoUrl){tabs.removeAttribute('data-coname');root.setProperty('--co-logo','url("'+String(b.logoUrl).replace(/"/g,'%22')+'")');}
     else{tabs.setAttribute('data-coname',b.name);root.setProperty('--co-logo','none');}
   }
-  document.title=(b.cairn?'Cairn':b.name)+' · Staff portal';
+  document.title=(b.platform?'Bield':b.name)+' · Staff portal';
 }
 function rememberBrand(b){try{localStorage.setItem(BRAND_KEY,JSON.stringify(b));}catch(e){}}
 applyBrand(cachedBrand());
@@ -239,7 +240,7 @@ App.branding=function(){
   push({type:'branding',d:{name:COMPANY.name||'',color:brandOf(COMPANY).color,aiDailyCap:COMPANY.aiDailyCap||40,aiDailyCapAdmin:COMPANY.aiDailyCapAdmin||150},file:null,preview:COMPANY.logoUrl||(COMPANY.id==='ecoair'?'eco-air-logo.png':'')});
 };
 SHEETS.branding=function(e){
-  var b={name:e.d.name||COMPANY.id,color:e.d.color,logoUrl:e.preview,cairn:false};
+  var b={name:e.d.name||COMPANY.id,color:e.d.color,logoUrl:e.preview,platform:false};
   var prev=brandOf({id:COMPANY.id,name:b.name,color:b.color,logoUrl:e.preview});
   return {title:'Company settings',
     body:'<div class="sec"><p class="s">Your staff see this in the app and on the sign-in page of their phones and computers.</p>'

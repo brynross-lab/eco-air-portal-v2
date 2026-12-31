@@ -1,7 +1,7 @@
 /* Free member workspaces ("solo") and the union layer above them.
  *
  * A union member opens an invite link (…/#join=CODE), picks a password and gets their own
- * one-person workspace: companies/{s-…} with kind "solo". It looks like Cairn, not like a company,
+ * one-person workspace: companies/{s-…} with kind "solo". It looks like Bield, not like a company,
  * and only has the features switched on in companies/{cid}.features (set by the server):
  *   workorders, invoices, logbook, flags: on     measure, siteplans: off for now     ai: off
  *
@@ -166,7 +166,7 @@ SCREENS.more=function(){
     +(EA.TERMS_URL?'<div class="lrow"><a class="lmain" href="'+h(EA.TERMS_URL)+'" target="_blank" rel="noopener"><b>Terms of use</b></a><span class="chev">↗</span></div>':'')
     +(EA.PRIVACY_URL?'<div class="lrow"><a class="lmain" href="'+h(EA.PRIVACY_URL)+'" target="_blank" rel="noopener"><b>Privacy policy</b></a><span class="chev">↗</span></div>':'')
     +'<div class="lrow"><button class="lmain" onclick="App.logout()"><b style="color:var(--bad)">Sign out</b></button></div>'
-    +'</div></div><p class="powered-in">Powered by Cairn</p>';
+    +'</div></div><p class="powered-in">Powered by Bield</p>';
   return html;
 };
 // Platform admins reach the union screen from any company's More screen too.
@@ -198,7 +198,7 @@ function legalLinks(){
   return t+' and '+p;
 }
 function showJoin(u){
-  applyBrand(CAIRN_BRAND);
+  applyBrand(BIELD_BRAND);
   var signedIn=!!u;
   bootMsg('',
     '<form class="login-card join-card" style="text-align:left" onsubmit="event.preventDefault();App.claimJoin()">'

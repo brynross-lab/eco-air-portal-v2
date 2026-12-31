@@ -356,7 +356,7 @@ body.on-map .fab{display:none}
 /* company logo on the sign-in and loading screens */
 .co-logo{min-height:60px;display:flex;align-items:center;justify-content:center}
 .co-logo img{display:block;width:min(300px,72vw);max-height:120px;object-fit:contain;height:auto}
-.co-logo .wm{color:#fff;font-weight:800;font-size:clamp(30px,8vw,44px);letter-spacing:.06em;display:flex;align-items:center;gap:14px;text-align:center}
+.co-logo .wm{color:#fff;font-family:"Barlow Semi Condensed",Barlow,sans-serif;font-weight:800;font-size:clamp(30px,8vw,44px);letter-spacing:.06em;display:flex;align-items:center;gap:14px;text-align:center}
 .co-logo .wm svg{flex:none}
 .brand-prev{display:flex;align-items:center;justify-content:center;border-radius:12px;padding:18px;min-height:90px}
 .linkbtn{background:none;border:0;color:var(--accent);font:inherit;text-decoration:underline;cursor:pointer;padding:0}

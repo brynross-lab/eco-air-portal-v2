@@ -202,7 +202,7 @@ function hasRole(r){return !!(CURRENT_USER&&(CURRENT_USER.roles||[]).indexOf(r)>
  * Inside the app every company sees its own name, logo and colour. Before sign-in the device
  * shows the last company that signed in on it, or Bield's own look on a device that's new. */
 var BRAND_KEY='ea2_brand';
-var BIELD_MARK='<svg width="46" height="42" viewBox="0 0 84 76" aria-hidden="true"><rect x="4" y="6" width="76" height="20" rx="9" fill="#C9A227" transform="rotate(-6 42 16)"/><rect x="8" y="30" width="26" height="44" rx="11" fill="#FFFFFF"/><rect x="51" y="25" width="25" height="49" rx="11" fill="#FFFFFF"/></svg>';
+var BIELD_MARK='<svg width="46" height="42" viewBox="0 0 84 76" aria-hidden="true"><g class="cap"><rect x="4" y="6" width="76" height="20" rx="9" fill="#C9A227" transform="rotate(-6 42 16)"/></g><rect x="8" y="30" width="26" height="44" rx="11" fill="#FFFFFF"/><rect x="51" y="25" width="25" height="49" rx="11" fill="#FFFFFF"/></svg>';
 // Bield keeps the v2 portal's own greens; the stone mark is what sets it apart from a company logo.
 var BIELD_BRAND={id:'',name:'Bield',logoUrl:'',color:'#1b5e38',dark:'#033824',platform:true};
 function shade(hex,f){var n=parseInt(hex.slice(1),16),r=n>>16,g=n>>8&255,b=n&255;var m=function(c){return Math.max(0,Math.min(255,Math.round(c*f)));};return '#'+[m(r),m(g),m(b)].map(function(c){return c.toString(16).padStart(2,'0');}).join('');}

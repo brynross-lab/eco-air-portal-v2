@@ -415,3 +415,18 @@ body.on-map .fab{display:none}
   .login-card{animation-delay:.06s}
   @keyframes lgIn{from{opacity:0;transform:translateY(10px)}}
 }
+
+/* the logo on the sign-in, loading and join screens: bigger, lifted, with a warm glow */
+.login-top{position:relative}
+.login-top::before,.boot .co-logo::before{content:"";position:absolute;left:50%;top:45%;width:min(520px,110vw);height:220px;transform:translate(-50%,-50%);z-index:-1;pointer-events:none;
+  background:radial-gradient(closest-side,rgba(201,162,39,.20),rgba(201,162,39,.06) 55%,transparent)}
+.boot .co-logo{position:relative}
+.login .co-logo .wm,.boot .co-logo .wm{font-size:clamp(42px,11vw,64px);letter-spacing:.07em;gap:16px;text-shadow:0 2px 0 rgba(0,0,0,.18),0 12px 32px rgba(0,0,0,.35)}
+.login .co-logo .wm svg,.boot .co-logo .wm svg{width:clamp(58px,15vw,82px);height:auto;filter:drop-shadow(0 6px 10px rgba(0,0,0,.22))}
+.boot .co-logo{margin-bottom:10px}
+.login .co-logo img,.boot .co-logo img{filter:drop-shadow(0 10px 24px rgba(0,0,0,.35))}
+.login-tag{color:#D9B95A;font-size:13px;font-weight:700;letter-spacing:.22em;text-transform:uppercase}
+@media (prefers-reduced-motion:no-preference){
+  .co-logo .wm .cap{animation:capIn .55s cubic-bezier(.2,.9,.3,1.25) .15s both}
+  @keyframes capIn{from{opacity:0;transform:translateY(-18px)}}
+}

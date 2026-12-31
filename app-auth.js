@@ -84,6 +84,7 @@ function showLogin(mode){
   showOnly('login');
   var reset=mode==='reset';
   document.getElementById('lgTitle').textContent=reset?'Set or reset your password':'Sign in';
+  var sub=document.getElementById('lgSub');if(sub)sub.textContent=reset?'We\'ll email you a link to set a new password.':'Welcome back. Sign in with your work email.';
   document.getElementById('lgPassWrap').hidden=reset;
   document.getElementById('lgPass').required=!reset;
   document.getElementById('lgBtn').textContent=reset?'Email me a link':'Sign in';
@@ -222,6 +223,7 @@ function applyBrand(b){
     :'<span class="wm">'+(b.platform?BIELD_MARK+'BIELD':h(b.name))+'</span>';
   document.querySelectorAll('.co-logo').forEach(function(el){el.innerHTML=logo;});
   var pw=document.getElementById('lgPowered');if(pw)pw.hidden=!!b.platform;
+  var tag=document.getElementById('lgTag');if(tag)tag.textContent=b.platform?'Shelter for the trades.':'Staff portal';
   var tabs=document.querySelector('.tabs');
   if(tabs){
     if(b.logoUrl){tabs.removeAttribute('data-coname');root.setProperty('--co-logo','url("'+String(b.logoUrl).replace(/"/g,'%22')+'")');}

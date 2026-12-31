@@ -393,3 +393,25 @@ body.on-map .fab{display:none}
 .ready-card span{font-size:14px;color:var(--muted)}
 .ico-dot{flex:none;width:36px;height:36px;border-radius:10px;background:var(--accent-soft);display:grid;place-items:center;margin-left:12px}
 .ico-dot svg{width:20px;height:20px;fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* sign-in, loading and join screens: a little depth instead of a flat colour */
+.login,.boot{position:relative;overflow:hidden;isolation:isolate;
+  background:radial-gradient(120% 70% at 50% 0%,rgba(255,255,255,.10),transparent 60%),radial-gradient(90% 60% at 50% 110%,rgba(0,0,0,.35),transparent 70%),var(--accent-dark)}
+.login::before,.boot::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);background-size:32px 32px;
+  -webkit-mask-image:radial-gradient(80% 60% at 50% 40%,#000 30%,transparent 85%);mask-image:radial-gradient(80% 60% at 50% 40%,#000 30%,transparent 85%)}
+.login-top{display:flex;flex-direction:column;align-items:center;gap:8px}
+.login-tag{margin:0;color:rgba(255,255,255,.72);font-size:15px;letter-spacing:.02em}
+.login-card{border-radius:20px;padding:30px 24px 22px;gap:18px;box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 24px 60px rgba(0,0,0,.35),0 4px 14px rgba(0,0,0,.18)}
+.lg-head{display:flex;flex-direction:column;gap:6px}
+.lg-head h1{font-size:28px}
+.lg-sub{margin:0;color:var(--muted);font-size:15px;line-height:1.4}
+.login-card input:not([type=checkbox]){height:50px;border-radius:12px;padding:0 14px;background:var(--soft);border-color:var(--line);transition:border-color .15s,box-shadow .15s,background .15s}
+.login-card input:not([type=checkbox]):focus{outline:none;background:#fff;border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 18%,transparent)}
+.login-card .btn.big,.join-card .btn{height:52px;border-radius:12px;font-size:17px;box-shadow:0 6px 16px color-mix(in srgb,var(--accent) 35%,transparent)}
+.login .powered{margin-top:4px}
+@media (prefers-reduced-motion:no-preference){
+  .login-top,.login-card{animation:lgIn .45s ease-out both}
+  .login-card{animation-delay:.06s}
+  @keyframes lgIn{from{opacity:0;transform:translateY(10px)}}
+}

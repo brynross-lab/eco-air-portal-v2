@@ -26,9 +26,9 @@
 
 <!-- Sign in -->
 <section id="login" class="login" hidden>
-  <div class="co-logo"></div>
+  <div class="login-top"><div class="co-logo"></div><p class="login-tag" id="lgTag">Shelter for the trades.</p></div>
   <form class="login-card" onsubmit="event.preventDefault();App.login()">
-    <h1 id="lgTitle">Sign in</h1>
+    <div class="lg-head"><h1 id="lgTitle">Sign in</h1><p class="lg-sub" id="lgSub">Welcome back. Sign in with your work email.</p></div>
     <label class="field">Email<input id="lgEmail" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
     <label class="field" id="lgPassWrap">Password<input id="lgPass" type="password" autocomplete="current-password" required></label>
     <p class="err" id="lgErr" role="alert" hidden></p>

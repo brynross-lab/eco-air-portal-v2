@@ -11,7 +11,8 @@
       "maxDuration": 300
     },
     "api/admin.js": {
-      "maxDuration": 30
+      "maxDuration": 30,
+      "includeFiles": "{firestore.rules,storage.rules}"
     },
     "api/distance.js": {
       "maxDuration": 60

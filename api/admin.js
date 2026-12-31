@@ -9,6 +9,7 @@
  *   nextNumber     { cid, kind: 'invoice' | 'job' }             any active member
  *   claimInvite    { code, name, email?, password? }            no sign-in needed for a new account
  *   unionMembers   { union }                                    platform admins only
+ *   rules          { op: 'status' | 'publish' | 'undo' }        platform admins only
  *
  * Free member workspaces ("solo"): a union member opens an invite link (invites/{code}) and gets
  * their own one-person workspace, companies/{s-…} with kind "solo", inside that union. The union's
@@ -19,6 +20,8 @@
  * For any other email it does nothing, and it answers the same either way.
  */
 const F = require('./_lib/fb');
+const fs = require('fs');
+const path = require('path');
 
 const ROLES = ['installer', 'foreman', 'ap', 'admin'];
 const TYPES = ['employee', 'sub'];
@@ -283,6 +286,52 @@ async function unionMembers(tok, b) {
   return { ok: true, members: rows.map(x => ({ uid: x.uid, name: x.name, email: x.email, cid: x.cid, active: x.active !== false, joinedAt: x.joinedAt, lastSeen: seen[x.uid] ? new Date(seen[x.uid]).toISOString() : null })) };
 }
 
+// The database and file rules that ship with this version of the app (firestore.rules, storage.rules).
+// "publish" puts exactly those files live, so a platform admin can do it from a phone instead of
+// pasting into the Firebase console. Google checks the rules before releasing them: a file with a
+// mistake is refused and the live rules stay as they were. "undo" puts back the rules that were
+// live before the last publish from here.
+const BUCKET = 'ecoair-portal.firebasestorage.app';
+function rulesFile(name) {
+  for (const p of [path.join(__dirname, '..', name), path.join(process.cwd(), name)]) { try { return fs.readFileSync(p, 'utf8'); } catch (e) {} }
+  throw F.httpError(500, 'The rules file ' + name + ' was not deployed with the server.');
+}
+function liveText(rs) { return rs && rs.source && rs.source[0] ? String(rs.source[0].content || '') : ''; }
+async function rules(tok, b) {
+  if (!F.isPlatform(tok)) throw F.httpError(403, 'Only a platform admin can change the security rules.');
+  const sr = F.admin.securityRules(F.app());
+  const mine = { db: rulesFile('firestore.rules'), files: rulesFile('storage.rules') };
+  const live = async () => {
+    const [d, f] = await Promise.all([sr.getFirestoreRuleset().catch(() => null), sr.getStorageRuleset(BUCKET).catch(() => null)]);
+    return { d, f, db: !!d && liveText(d).trim() === mine.db.trim(), files: !!f && liveText(f).trim() === mine.files.trim() };
+  };
+  const ref = F.db().doc('platform_ops/rules');
+  if (b.op === 'status') {
+    const l = await live(); const h = await ref.get();
+    return { ok: true, db: l.db, files: l.files, canUndo: !!(h.exists && h.data().prevDb), publishedAt: h.exists ? h.data().publishedAt || null : null };
+  }
+  if (b.op === 'publish') {
+    const l = await live();
+    let dbOut, filesOut;
+    try { dbOut = l.db ? 'already live' : (await sr.releaseFirestoreRulesetFromSource(mine.db), 'published'); }
+    catch (e) { throw F.httpError(400, 'Google refused the database rules, so nothing changed: ' + String(e.message || e).slice(0, 300)); }
+    try { filesOut = l.files ? 'already live' : (await sr.releaseStorageRulesetFromSource(mine.files, BUCKET), 'published'); }
+    catch (e) { filesOut = 'refused: ' + String(e.message || e).slice(0, 300); }
+    if (!l.db || !l.files) await ref.set({ prevDb: l.d ? l.d.name : null, prevFiles: l.f ? l.f.name : null, publishedAt: new Date().toISOString(), by: tok.email || tok.uid });
+    return { ok: true, db: dbOut, files: filesOut };
+  }
+  if (b.op === 'undo') {
+    const h = await ref.get();
+    if (!h.exists || !h.data().prevDb) throw F.httpError(400, 'There is nothing to undo.');
+    const d = h.data();
+    await sr.releaseFirestoreRuleset(d.prevDb);
+    if (d.prevFiles) await sr.releaseStorageRuleset(d.prevFiles, BUCKET);
+    await ref.set({ prevDb: null, prevFiles: null, undoneAt: new Date().toISOString() }, { merge: true });
+    return { ok: true };
+  }
+  throw F.httpError(400, 'Unknown rules step.');
+}
+
 module.exports = F.wrap(async (req, res) => {
   if (req.method !== 'POST') return F.send(res, 405, { ok: false, error: 'Use POST.' });
   const b = F.body(req);
@@ -294,5 +343,6 @@ module.exports = F.wrap(async (req, res) => {
   if (b.action === 'update') return F.send(res, 200, await update(tok, b));
   if (b.action === 'nextNumber') return F.send(res, 200, await nextNumber(tok, b));
   if (b.action === 'unionMembers') return F.send(res, 200, await unionMembers(tok, b));
+  if (b.action === 'rules') return F.send(res, 200, await rules(tok, b));
   F.send(res, 400, { ok: false, error: 'Unknown action.' });
 });

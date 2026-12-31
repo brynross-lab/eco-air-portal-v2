@@ -217,7 +217,45 @@ var _moreAll=SCREENS.more;
 SCREENS.more=function(){
   var html=_moreAll();
   if(isSolo()||!CURRENT_USER||!CURRENT_USER.platform)return html;
-  return html.replace('<div class="blk"><h2>Account</h2>','<div class="blk"><h2>Platform</h2><div class="card"><div class="lrow"><button class="lmain" onclick="App.unionAdmin()"><span class="top"><b>Free members</b></span><span class="s">Invite links, members, the shared directory</span></button><span class="chev">›</span></div></div></div><div class="blk"><h2>Account</h2>');
+  return html.replace('<div class="blk"><h2>Account</h2>','<div class="blk"><h2>Platform</h2><div class="card"><div class="lrow"><button class="lmain" onclick="App.unionAdmin()"><span class="top"><b>Free members</b></span><span class="s">Invite links, members, the shared directory</span></button><span class="chev">›</span></div>'+rulesRow()+'</div></div><div class="blk"><h2>Account</h2>');
+};
+function rulesRow(){return '<div class="lrow"><button class="lmain" onclick="App.rulesAdmin()"><span class="top"><b>Security rules</b></span><span class="s">Put this version\'s database and file rules live</span></button><span class="chev">›</span></div>';}
+
+/* ───────────────────────── Security rules (platform admins) ─────────────────────────
+ * The rules that ship with this version of the app go live from here (api/admin "rules"),
+ * so nobody needs the Firebase console or a computer for it. */
+var RU={st:null,busy:false,msg:'',err:''};
+App.rulesAdmin=async function(){
+  if(!CURRENT_USER.platform)return;
+  RU.msg='';RU.err='';push({type:'rulesAdmin',live:false});
+  try{RU.st=await api('rules',{op:'status'});}catch(e){RU.err=e.message;}
+  rerender();
+};
+App.rulesPublish=async function(){
+  if(RU.busy)return;RU.busy=true;RU.err='';RU.msg='';rerender();
+  try{var r=await api('rules',{op:'publish'});RU.msg='Database rules: '+r.db+'. File rules: '+r.files+'.';RU.st=await api('rules',{op:'status'});}
+  catch(e){RU.err=e.message;}
+  RU.busy=false;rerender();
+};
+App.rulesUndo=async function(){
+  if(RU.busy||!confirm('Put back the rules that were live before the last publish?'))return;
+  RU.busy=true;RU.err='';RU.msg='';rerender();
+  try{await api('rules',{op:'undo'});RU.msg='The earlier rules are live again.';RU.st=await api('rules',{op:'status'});}
+  catch(e){RU.err=e.message;}
+  RU.busy=false;rerender();
+};
+SHEETS.rulesAdmin=function(){
+  var st=RU.st,line=function(label,ok){return '<div class="stat"><div>'+label+'<span>'+(st?(ok?'This version is live':'An older version is live'):'Checking…')+'</span></div>'+(st?'<span class="pill '+(ok?'ok':'warn')+'">'+(ok?'Up to date':'Needs publishing')+'</span>':'')+'</div>';};
+  var un=typeof unmatchedCount==='function'&&!isSolo()?unmatchedCount():0;
+  var body='<div class="sec"><p class="s">These rules decide who can see and change what: the walls between companies, staff changing only their own work, private tickets and driving logs, and free members\' workspaces. Google checks them first; if anything is wrong they\'re refused and nothing changes.</p>'
+    +'<div class="card">'+line('Database rules',st&&st.db)+line('File rules',st&&st.files)+'</div>'
+    +(un?'<div class="card" style="margin-top:12px"><div class="lrow"><span class="dot warn"></span><button class="lmain" onclick="App.matchNames()"><b>'+h(pl(un,'name'))+' not matched to a person yet</b><span class="s">Once these rules are live, staff can only change work filed under their own name. Match names first.</span></button><span class="chev">›</span></div></div>':'')
+    +(RU.msg?'<p class="ok-msg" style="margin-top:12px">'+h(RU.msg)+'</p>':'')
+    +(RU.err?'<p class="err" style="margin-top:12px">'+h(RU.err)+'</p>':'')
+    +(st&&st.canUndo?'<p class="s" style="margin-top:12px">Last published '+h(fmtDate(st.publishedAt))+'. <button class="linkbtn" onclick="App.rulesUndo()">Undo it</button></p>':'')
+    +'</div>';
+  var need=st&&(!st.db||!st.files);
+  return {title:'Security rules',body:body,foot:need?'<button class="btn" '+(RU.busy?'disabled':'')+' onclick="App.rulesPublish()">'+(RU.busy?'Publishing…':'Publish these rules')+'</button>':''};
 };
 // New menu: only what the workspace has.
 var _newMenu=SHEETS.newMenu;
@@ -321,7 +359,7 @@ function seenRecently(m){return m.lastSeen&&Date.now()-new Date(m.lastSeen).getT
 SHEETS.unionAdmin=function(e){
   if(!UA.unions.length)return {title:'Free members',body:'<div class="sec"><p>Set up the union that free members join. You can rename it later.</p>'
     +'<label class="field">Union name<input id="uaName" placeholder="e.g. SMART Local 285"></label>'
-    +'<label class="field">Short id (lowercase, no spaces)<input id="uaId" placeholder="e.g. local30" pattern="[a-z0-9][a-z0-9_-]{1,39}"></label></div>',
+    +'<label class="field">Short id (lowercase, no spaces)<input id="uaId" placeholder="e.g. local285" pattern="[a-z0-9][a-z0-9_-]{1,39}"></label></div>',
     foot:'<button class="btn" onclick="App.uaCreateUnion()">Set up</button>'};
   var un=UA.unions.find(function(x){return x.id===UA.union;})||UA.unions[0];
   var tabs=[['members','Members'],['invites','Invite links'],['directory','Directory'],['requests','Members\' sites'+(UA.requests.length?' ('+UA.requests.length+')':'')]];

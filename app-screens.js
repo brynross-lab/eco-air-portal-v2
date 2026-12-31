@@ -138,8 +138,8 @@ SCREENS.home = function(){
 /* Staff home, top to bottom: flags for me (only when there are some), my assigned work,
    my finished work that hasn't been billed, then today's schedule and the site maps. */
 function myFlags(){var me=lc(meName());return me?openFlags().filter(function(f){return lc(f.assignedTo)===me;}):[];}
-function staffHome(){
-  var html='',fl=myFlags();
+function staffHome(opt){
+  opt=opt||{};var html='',fl=myFlags();
   if(fl.length){
     html+='<div class="blk"><h2>Flags for you <span class="pill bad">'+fl.length+'</span></h2><div class="card">'+fl.map(function(f){
       var ld0=D.lotData[f._lotKey]||{},label=f._hit?smJobLabel(f._hit.lot):ld0._siteKey?'Whole site':keyToLabel(f._lotKey);
@@ -150,7 +150,7 @@ function staffHome(){
     }).join('')+'</div></div>';
   }
   var groups=groupAssignments(validAssignments());
-  html+='<div class="blk"><h2>My work</h2><div class="card">'
+  if(!(opt.hideEmpty&&!groups.length))html+='<div class="blk"><h2>My work</h2><div class="card">'
     +(groups.length?groups.slice(0,10).map(function(g){
       var label=g.hit?smJobLabel(g.hit.lot):keyToLabel(g.key);
       var where=[g.builder,g.hit?g.hit.map.site:g.site].filter(Boolean).join(' · ');
@@ -158,7 +158,7 @@ function staffHome(){
     }).join('')+(groups.length>10?'<div class="lrow"><button class="lmain" onclick="App.assigned()"><b>See all '+groups.length+'</b></button><span class="chev">›</span></div>':'')
     :'<p class="empty">No lot tasks assigned to you.</p>')+'</div></div>';
   var ready=readyToInvoice(),sum=ready.reduce(function(s,w){return s+woTotal(w);},0);
-  html+='<div class="blk"><div class="blk-h"><h2>Done, not billed yet</h2>'+(ready.length?'<b class="num">'+money0(sum)+'</b>':'')+'</div><div class="card">'
+  if(!(opt.hideEmpty&&!ready.length))html+='<div class="blk"><div class="blk-h"><h2>Done, not billed yet</h2>'+(ready.length?'<b class="num">'+money0(sum)+'</b>':'')+'</div><div class="card">'
     +(ready.length?ready.slice(0,10).map(function(w){
       return '<div class="lrow"><button class="lmain" onclick="openWOInTool(R('+reg(w)+'))"><span class="top"><b>'+h(woLotLabel(w)||getS(w)||'Work order')+'</b><b class="amt">'+money(woTotal(w))+'</b></span><span class="s">'+h([getB(w),getS(w)].filter(Boolean).join(' · '))+'</span><span class="s">'+h([woTypeLabel(w),fmtDate(woDate(w))].filter(Boolean).join(' · '))+'</span></button></div>';
     }).join('')+(ready.length>10?'<p class="s" style="padding:10px 14px">And '+pl(ready.length-10,'more')+'.</p>':'')
@@ -595,7 +595,7 @@ App.backup=async function(){
 };
 
 /* ───────────────────────── Search: every master and work order ───────────────────────── */
-function searchBar(){return '<button class="searchbar" onclick="App.search()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Search masters and work orders</button>';}
+function searchBar(){return '<button class="searchbar" onclick="App.search()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'+(typeof isSolo==='function'&&isSolo()?'Search work orders and sites':'Search masters and work orders')+'</button>';}
 // Words can be in any field and any order: "caivan 2450 bsmt", "lot 14 luis", "garage".
 function srchText(parts){return lc(parts.filter(Boolean).join(' '));}
 function woSearchText(w){

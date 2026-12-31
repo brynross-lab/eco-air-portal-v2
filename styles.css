@@ -364,3 +364,32 @@ body.on-map .fab{display:none}
 .boot .login-card{max-width:420px;width:100%}
 .join-card,.join-card h1,.join-card label,.join-card span{color:var(--ink,#1c2326)}
 .join-card a{color:var(--accent);text-decoration:underline}
+
+/* free member home: setup card and friendly empty states */
+.setup{background:var(--accent-dark);color:#fff;border-radius:16px;padding:16px 16px 6px;box-shadow:0 6px 20px rgba(3,56,36,.18)}
+.setup-h{display:flex;justify-content:space-between;align-items:baseline}
+.setup-h b{font-family:"Barlow Semi Condensed",Barlow,sans-serif;font-size:20px}
+.setup-h span{font-size:13px;color:rgba(255,255,255,.7)}
+.setup-bar{height:6px;border-radius:3px;background:rgba(255,255,255,.15);margin:10px 0 6px;overflow:hidden}
+.setup-bar i{display:block;height:100%;background:#C9A227;border-radius:3px}
+.setup-step{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid rgba(255,255,255,.1)}
+.setup-step:first-of-type{border-top:0}
+.ss-ico{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.1)}
+.ss-ico svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.setup-step.done .ss-ico{background:#C9A227}.setup-step.done .ss-ico svg{stroke:var(--accent-dark);stroke-width:2.6}
+.setup-step.done .ss-txt b{color:rgba(255,255,255,.55);text-decoration:line-through;font-weight:500}
+.ss-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.ss-txt b{font-size:15px}.ss-txt span{font-size:13px;line-height:1.4;color:rgba(255,255,255,.75)}
+.setup-step .btn.mini{background:#fff;color:var(--accent-dark);flex:none}
+.ss-go{background:none;border:0;color:rgba(255,255,255,.6);font-size:24px;padding:0 4px;cursor:pointer}
+.hello-empty{background:var(--panel);border:1px dashed var(--line);border-radius:16px;padding:28px 22px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px}
+.hello-empty b{font-size:17px}.hello-empty p{margin:0;color:var(--muted);font-size:15px;line-height:1.45;max-width:320px}
+.hello-empty .btn{margin-top:8px}
+.he-art{width:64px;height:64px;border-radius:18px;background:var(--accent-dark);display:grid;place-items:center;margin-bottom:4px}
+.he-art svg{width:36px;height:auto}
+.he-ico svg{width:30px;height:30px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ready-card{background:var(--accent-soft);border-radius:16px;padding:16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ready-card b{display:block;font-family:"Barlow Semi Condensed",Barlow,sans-serif;font-size:26px;color:var(--accent-dark)}
+.ready-card span{font-size:14px;color:var(--muted)}
+.ico-dot{flex:none;width:36px;height:36px;border-radius:10px;background:var(--accent-soft);display:grid;place-items:center;margin-left:12px}
+.ico-dot svg{width:20px;height:20px;fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}

@@ -143,9 +143,51 @@ SCREENS.home=function(){
   var html='<p class="date">'+new Date().toLocaleDateString('en-CA',{weekday:'long',month:'long',day:'numeric'})+'</p><h1>'+h(greet+(first?', '+first:''))+'</h1>';
   html+=searchBar();
   if(!D.loaded&&!D.wos.length)return html+'<div class="blk"><div class="card"><p class="empty">Loading your work…</p></div></div>';
-  if(feature('logbook')&&typeof lbHomeCard==='function')html+=lbHomeCard();
-  html+='<div class="blk"><div class="card"><div class="lrow"><button class="lmain" onclick="openNewWO()"><b>New work order</b><span class="s">Pick the builder and site from the '+h(UNION?UNION.name:'union')+' list</span></button><span class="chev">›</span></div></div></div>';
-  return html+staffHome();
+  var steps=soloSteps(),left=steps.filter(function(x){return !x.done;});
+  if(left.length)html+=setupCard(steps);
+  else if(feature('logbook')&&typeof lbHomeCard==='function')html+=lbHomeCard();
+  if(D.wos.length||!left.length)html+='<div class="blk"><div class="card"><div class="lrow"><span class="ico-dot">'+svg('wo')+'</span><button class="lmain" onclick="openNewWO()"><b>New work order</b><span class="s">Pick the builder and site from the '+h(UNION?UNION.name:'union')+' list</span></button><span class="chev">›</span></div></div></div>';
+  var body=staffHome({hideEmpty:true});
+  if(!body.replace(/\s/g,'')&&!left.length)body='<div class="blk"><div class="hello-empty"><div class="he-art">'+BIELD_MARK+'</div><b>You\'re all caught up</b><p>Finished work shows up here, ready to bill. Tap <b>+ New</b> when you start the next job.</p></div></div>';
+  return html+body;
+};
+// The three things that make a new workspace useful, in the order a member needs them.
+function soloSteps(){
+  var st=[];
+  st.push({k:'wo',done:D.wos.length>0,title:'Write your first work order',sub:'Pick the builder and site, add what you did. It\'s ready to bill when you finish.',go:'openNewWO()',btn:'Start one',icon:'wo'});
+  if(typeof TK!=='undefined')st.push({k:'tk',done:!!(TK.mine&&TK.mine.length),title:'Add your tickets',sub:'Working at heights, WHMIS, first aid. We warn you 60 days before they run out.',go:'App.myTickets()',btn:'Add tickets',icon:'ticket'});
+  if(feature('logbook')&&typeof LB!=='undefined')st.push({k:'lb',done:!!(LB.me&&LB.me.homeAddress),title:'Set up your driving log',sub:'Add your home address once. Your km log for taxes builds itself from the sites you work at.',go:'App.logbook()',btn:'Set it up',icon:'car'});
+  return st;
+}
+function setupCard(steps){
+  var done=steps.filter(function(x){return x.done;}).length,next=steps.find(function(x){return !x.done;});
+  return '<div class="blk"><div class="setup">'
+    +'<div class="setup-h"><b>Get set up</b><span>'+done+' of '+steps.length+' done</span></div>'
+    +'<div class="setup-bar"><i style="width:'+Math.round(100*done/steps.length)+'%"></i></div>'
+    +steps.map(function(x){
+      var cur=x===next;
+      return '<div class="setup-step'+(x.done?' done':'')+(cur?' cur':'')+'">'
+        +'<span class="ss-ico">'+(x.done?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>':svg(x.icon))+'</span>'
+        +'<div class="ss-txt"><b>'+h(x.title)+'</b>'+(cur?'<span>'+h(x.sub)+'</span>':'')+'</div>'
+        +(x.done?'':cur?'<button class="btn mini" onclick="'+x.go+'">'+h(x.btn)+'</button>':'<button class="ss-go" aria-label="'+h(x.title)+'" onclick="'+x.go+'">›</button>')
+        +'</div>';
+    }).join('')
+    +'</div></div>';
+}
+
+// Invoices tab: the member's bills, and what's finished but not billed yet.
+SCREENS.invoices=function(){
+  if(!D._invLoaded){D._invLoaded=true;loadInvoices().then(function(){if(TAB==='invoices')renderScreen();});}
+  var ready=readyToInvoice(),sum=ready.reduce(function(s,w){return s+woTotal(w);},0);
+  var list=D.invoices.slice().sort(function(a,b){return String(b._savedAt||'').localeCompare(String(a._savedAt||''));});
+  var html='<div class="hd"><h1>Invoices</h1><button class="btn mini" onclick="App.openInvoice()">New invoice</button></div>';
+  if(ready.length)html+='<div class="blk"><div class="ready-card"><div><b>'+money0(sum)+'</b><span>'+h(pl(ready.length,'work order'))+' finished, not billed yet</span></div><button class="btn" onclick="App.openInvoice()">Bill them</button></div></div>';
+  if(!list.length)return html+'<div class="blk"><div class="hello-empty"><div class="he-art he-ico">'+svg('invoices')+'</div><b>No invoices yet</b><p>Finish a work order and it waits here. One tap turns it into a numbered invoice with HST, ready to send.</p>'+(ready.length?'':'<button class="btn" onclick="openNewWO()">Write a work order</button>')+'</div></div>';
+  var tot=function(inv){return inv.lotTotal||(inv.lots||[]).reduce(function(s,l){return s+(l.total||0);},0);};
+  return html+'<div class="blk"><div class="card">'+list.map(function(inv){
+    var builders=Array.from(new Set((inv.lots||[]).map(function(l){return l.builder||'';}).filter(Boolean))).join(', ');
+    return '<div class="lrow"><button class="lmain" onclick="App.invoiceDetail(R('+reg(inv)+'))"><span class="top"><b>'+h(inv.invoiceNum?'Invoice '+inv.invoiceNum:(builders||'Invoice'))+'</b><b class="amt">'+money(tot(inv))+'</b></span><span class="s">'+h([builders,pl((inv.lots||[]).length,'lot'),fmtDate(inv._savedAt)].filter(Boolean).join(' · '))+'</span></button><span class="chev">›</span></div>';
+  }).join('')+'</div><p class="s" style="padding:8px 4px">Amounts are before HST.</p></div>';
 };
 var _moreScreen=SCREENS.more;
 SCREENS.more=function(){
@@ -156,6 +198,7 @@ SCREENS.more=function(){
     +(feature('invoices')?row('Invoices','App.invoices()',pl(D.invoices.length,'saved invoice')):'')
     +(feature('flags')?row('Flags','App.flags()',pl(openFlags().length,'open flag')):'')
     +(feature('logbook')?row('My driving log','App.logbook()','Every workday\'s drive, for taxes'):'')
+    +row('Sites','App.tab(\'sites\')','Builders, sites and site plans')
     +row('Add a site','App.addMySite()','A builder or site you work at that isn\'t on the list')
     +row('Download my records','App.backup()','Everything in your workspace, as one file')
     +(MY_COMPANIES.length>1?MY_COMPANIES.filter(function(c){return c.id!==COMPANY.id;}).map(function(c){return row('Switch to '+h(c.company.name||c.id),'App.switchCompany(\''+h(c.id)+'\')','');}).join(''):'')
@@ -277,7 +320,7 @@ function inviteLink(code){return location.origin+location.pathname+'#join='+code
 function seenRecently(m){return m.lastSeen&&Date.now()-new Date(m.lastSeen).getTime()<30*24*3600*1000;}
 SHEETS.unionAdmin=function(e){
   if(!UA.unions.length)return {title:'Free members',body:'<div class="sec"><p>Set up the union that free members join. You can rename it later.</p>'
-    +'<label class="field">Union name<input id="uaName" placeholder="e.g. SMART Local 30"></label>'
+    +'<label class="field">Union name<input id="uaName" placeholder="e.g. SMART Local 285"></label>'
     +'<label class="field">Short id (lowercase, no spaces)<input id="uaId" placeholder="e.g. local30" pattern="[a-z0-9][a-z0-9_-]{1,39}"></label></div>',
     foot:'<button class="btn" onclick="App.uaCreateUnion()">Set up</button>'};
   var un=UA.unions.find(function(x){return x.id===UA.union;})||UA.unions[0];

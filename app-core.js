@@ -276,13 +276,20 @@ var ICON={
   map:'<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/>',
   flag:'<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
   client:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
-  upload:'<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/>'
+  upload:'<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/>',
+  invoices:'<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h5"/>',
+  ticket:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="8.5" cy="12" r="2"/><path d="M13 10.5h5M13 13.5h3"/>',
+  car:'<path d="M5 16V11l2-5h10l2 5v5"/><path d="M3 16h18v3H3zM5 11h14"/><circle cx="7.5" cy="16" r="1"/><circle cx="16.5" cy="16" r="1"/>',
+  wo:'<path d="M9 4h6v3H9z"/><path d="M7 5H5v16h14V5h-2M9 12l2 2 4-4"/>'
 };
 function svg(k){return '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">'+(ICON[k]||'')+'</svg>';}
 var TABS=[['home','Home'],['sites','Sites'],['schedule','Schedule'],['more','More']];
+// Free member workspaces swap Sites for Invoices: billing is the daily job, sites live under More.
+var SOLO_TABS=[['home','Home'],['invoices','Invoices'],['schedule','Schedule'],['more','More']];
+function tabList(){return typeof isSolo==='function'&&isSolo()&&feature('invoices')?SOLO_TABS:TABS;}
 function renderTabs(){
   var badge=isAdm()?approvalCount():0;
-  document.getElementById('tabs').innerHTML=TABS.map(function(t){
+  document.getElementById('tabs').innerHTML=tabList().map(function(t){
     return '<button '+(TAB===t[0]?'aria-current="page"':'')+' onclick="App.tab(\''+t[0]+'\')">'+svg(t[0])+t[1]+(t[0]==='more'&&badge?'<span class="badge">'+badge+'</span>':'')+'</button>';
   }).join('');
 }

@@ -11,7 +11,8 @@
  *   unions/{u}/meta/builder_registry{ builders:[], sites:{builder:[site]} }
  *   unions/{u}/meta/prices          the union price book
  *   unions/{u}/site_info/{siteKey}  site addresses for the driving log
- *   unions/{u}/requests/{id}        "Request a site", from members
+ *   unions/{u}/member_sites/{id}    sites members added for themselves: name and address only, so
+ *                                   a platform admin can see them and add them to the directory
  *   unions/{u}/members/{uid}        the roster (server only)
  *   invites/{code}                  { union, note, maxUses, uses, expiresAt, active }
  */
@@ -40,9 +41,11 @@ async function loadUnionDirectory(){
   if(r[1]&&r[1].exists)UNION.lists=Object.assign({builders:[],sites:[]},r[1].data());
   if(r[2]&&r[2].exists)UNION.registry=Object.assign({builders:[],sites:{}},r[2].data());
   if(r[4])r[4].docs.forEach(function(d){UNION.siteInfo[d.id]=d.data();});
-  // Members pick from the union's lists, use its price book and its site addresses.
-  D.lists={builders:(UNION.lists.builders||[]).slice(),sites:(UNION.lists.sites||[]).slice()};
-  D.registry=JSON.parse(JSON.stringify(UNION.registry));
+  // Members pick from the union's lists plus the sites they added themselves, use the union's
+  // price book and its site addresses (their own addresses win).
+  var own=D.lists||{},ownReg=D.registry||{builders:[],sites:{}};
+  D.lists={builders:uniqSorted((UNION.lists.builders||[]).concat(own.builders||[])),sites:uniqSorted((UNION.lists.sites||[]).concat(own.sites||[]))};
+  D.registry=mergeRegistry(JSON.parse(JSON.stringify(UNION.registry)),ownReg);
   if(r[3]&&r[3].exists){try{S.prices=_migratePrices(r[3].data());}catch(e){}}
   if(typeof D.siteInfo==='object')D.siteInfo=Object.assign({},UNION.siteInfo,D.siteInfo);
   changed();
@@ -56,6 +59,12 @@ if(typeof loadSiteInfo==='function'){
 var _loadMetaOwn=loadMeta;
 loadMeta=async function(){await _loadMetaOwn();if(isSolo())await loadUnionDirectory();};
 
+function mergeRegistry(a,b){
+  a=a||{builders:[],sites:{}};a.sites=a.sites||{};b=b||{};
+  a.builders=uniqSorted((a.builders||[]).concat(b.builders||[]));
+  Object.keys(b.sites||{}).forEach(function(k){var key=Object.keys(a.sites).find(function(x){return lc(x)===lc(k);})||k;a.sites[key]=uniqSorted((a.sites[key]||[]).concat(b.sites[k]||[]));});
+  return a;
+}
 function inDirectory(builder,site){
   if(!UNION)return true;
   var b=lc(builder),s=lc(site),L=UNION.lists;
@@ -63,45 +72,65 @@ function inDirectory(builder,site){
   var hasS=!s||(L.sites||[]).some(function(x){return lc(x)===s;});
   return hasB&&hasS;
 }
-// A work order for a site the directory doesn't have still saves; the site goes to the union as a request.
-var _asked={};
-function autoRequestSite(builder,site){
-  if(!isSolo()||!UNION||READ_ONLY)return;
+// A site a member uses that isn't in the directory stays in their workspace. Its name and address
+// (never their plans or records) are also listed for the platform admin, who can add it to the directory.
+var _shared={};
+function memberSiteId(builder,site){return (COMPANY.id+'__'+siteKey(builder,site)).replace(/\//g,'_').slice(0,600);}
+function shareMemberSite(builder,site,address,hasPlan,auto){
+  if(!isSolo()||!UNION||READ_ONLY)return Promise.resolve();
   builder=String(builder||'').trim();site=String(site||'').trim();
-  if(!builder&&!site)return;if(inDirectory(builder,site))return;
-  var k=lc(builder)+'|'+lc(site);if(_asked[k])return;_asked[k]=1;
-  FS.collection('unions/'+UNION.id+'/requests').add({uid:CURRENT_USER.uid,cid:COMPANY.id,name:meName(),builder:builder.slice(0,120),site:site.slice(0,120),address:'',note:'',status:'pending',at:new Date().toISOString(),auto:true}).catch(function(e){console.warn('site request',e&&e.message);});
+  if(!builder||!site||inDirectory(builder,site))return Promise.resolve();
+  var k=lc(builder)+'|'+lc(site);if(auto&&_shared[k])return Promise.resolve();_shared[k]=1;
+  var rec={uid:CURRENT_USER.uid,cid:COMPANY.id,name:meName(),builder:builder.slice(0,120),site:site.slice(0,120),at:new Date().toISOString(),auto:!!auto};
+  if(address)rec.address=String(address).slice(0,200);if(hasPlan)rec.hasPlan=true;
+  return FS.doc('unions/'+UNION.id+'/member_sites/'+memberSiteId(builder,site)).set(rec,{merge:true}).catch(function(e){console.warn('member site',e&&e.message);});
 }
+function autoRequestSite(builder,site){return shareMemberSite(builder,site,'',false,true);}
 if(typeof linkWOToProfile==='function'){
   var _linkWO=linkWOToProfile;
   linkWOToProfile=function(wo){var r=_linkWO(wo);try{if(wo)autoRequestSite(wo.builder||(wo.snapshot&&wo.snapshot.fb),wo.site||(wo.snapshot&&wo.snapshot.fp));}catch(e){}return r;};
 }
 
-/* ───────────────────────── Request a site ───────────────────────── */
-App.requestSite=async function(){
-  push({type:'requestSite',live:true,d:{builder:'',site:'',address:'',note:''},mine:null});
-  try{
-    var s=await FS.collection('unions/'+UNION.id+'/requests').where('uid','==',CURRENT_USER.uid).get();
-    curSheet().mine=s.docs.map(function(d){return Object.assign({id:d.id},d.data());}).sort(function(a,b){return String(b.at).localeCompare(String(a.at));});
-  }catch(e){curSheet().mine=[];}
-  rerender();
+/* ───────────────────────── Add a site (members) ─────────────────────────
+ * The site lives in the member's own workspace: their lists, their site address, their plans. */
+App.addMySite=function(o){
+  o=o||{};
+  push({type:'addMySite',d:{builder:o.builder||'',site:o.site||'',address:'',plan:false},fromTool:!!o.fromTool});
 };
-var REQ_LABEL={pending:'Waiting',added:'Added',declined:'Not added'};
-SHEETS.requestSite=function(e){
-  var mine=e.mine||[];
-  return {title:'Request a site',
-    body:'<div class="sec"><p class="s">Missing a builder or site? Ask for it here. Once it\'s added, it shows up in your work orders for you and every other member.</p>'
-      +fld('Builder','builder')+fld('Site or subdivision','site')+fld('Site address (if you know it)','address')+fld('Anything else','note')+'</div>'
-      +(mine.length?'<div class="sec"><h3>Your requests</h3><div class="card">'+mine.map(function(r){
-        return '<div class="stat"><div>'+h([r.site,r.builder].filter(Boolean).join(' · '))+'<span>'+h(fmtDate(r.at))+(r.auto?' · from a work order':'')+'</span></div><span class="pill '+(r.status==='added'?'ok':r.status==='declined'?'bad':'')+'">'+h(REQ_LABEL[r.status]||r.status)+'</span></div>';
-      }).join('')+'</div></div>':''),
-    foot:'<button class="btn ghost" onclick="App.pop()">Cancel</button><button class="btn" id="rqBtn" onclick="App.sendSiteRequest()">Send request</button>'};
+SHEETS.addMySite=function(e){
+  var builders=uniqSorted((D.lists.builders||[]).concat(D.registry.builders||[]));
+  return {title:'Add a new site',
+    body:'<div class="sec"><p class="s">The site is saved in your own workspace, so you can use it in your work orders right away.</p>'
+      +'<label class="field">Builder<input list="msB" value="'+h(e.d.builder)+'" oninput="App.setD(\'builder\',this.value)" autocomplete="off"></label><datalist id="msB">'+builders.map(function(b){return '<option value="'+h(b)+'">';}).join('')+'</datalist>'
+      +fld('Site or subdivision','site')+fld('Site address','address','text','For your driving log')
+      +(canUploadPlans()?'<label style="display:flex;gap:10px;align-items:center;padding:8px 0"><input type="checkbox" '+(e.d.plan?'checked':'')+' onchange="App.setD(\'plan\',this.checked)"> I have a site plan to upload</label>':'')
+      +'<p class="s">'+h(UNION?UNION.name:'The union')+' can see the builder, site name and address you add, so it can be added to the shared list for everyone. Your plans and work stay private.</p></div>',
+    foot:'<button class="btn ghost" onclick="App.pop()">Cancel</button><button class="btn" id="msBtn" onclick="App.saveMySite()">Save site</button>'};
 };
-App.sendSiteRequest=async function(){
-  var d=curSheet().d,b=String(d.builder||'').trim(),s=String(d.site||'').trim();
-  if(!b||!s)return rerender('Enter the builder and the site.');
-  var ok=await save(function(){return FS.collection('unions/'+UNION.id+'/requests').add({uid:CURRENT_USER.uid,cid:COMPANY.id,name:meName(),builder:b.slice(0,120),site:s.slice(0,120),address:String(d.address||'').trim().slice(0,200),note:String(d.note||'').trim().slice(0,500),status:'pending',at:new Date().toISOString(),auto:false});},'Request sent');
-  if(ok)popSheet();
+App.saveMySite=async function(){
+  var e=curSheet(),d=e.d,b=String(d.builder||'').replace(/\s+/g,' ').trim(),st=String(d.site||'').replace(/\s+/g,' ').trim(),addr=String(d.address||'').trim();
+  if(!b||!st)return rerender('Enter the builder and the site name.');
+  var btn=document.getElementById('msBtn');if(btn){btn.disabled=true;btn.textContent='Saving…';}
+  var ok=await save(async function(){
+    var L=await DB.collection('meta').doc('lists').get(),lists=L.exists?L.data():{builders:[],sites:[]};
+    var R0=await DB.collection('meta').doc('builder_registry').get(),reg=R0.exists?R0.data():{builders:[],sites:{}};
+    var add={builders:[b],sites:{}};add.sites[b]=[st];reg=mergeRegistry(reg,add);
+    var batch=DB.batch();
+    batch.set(DB.collection('meta').doc('lists'),{builders:uniqSorted((lists.builders||[]).concat([b])),sites:uniqSorted((lists.sites||[]).concat([st]))},{merge:true});
+    batch.set(DB.collection('meta').doc('builder_registry'),reg);
+    if(addr)batch.set(DB.collection('site_info').doc(siteKeyFor(b,st)),{builder:b,site:st,address:addr.slice(0,200),updatedAt:new Date().toISOString(),by:meUser()},{merge:true});
+    await batch.commit();
+    D.lists={builders:uniqSorted((D.lists.builders||[]).concat([b])),sites:uniqSorted((D.lists.sites||[]).concat([st]))};
+    D.registry=mergeRegistry(D.registry,add);
+    if(addr&&D.siteInfo)D.siteInfo[siteKeyFor(b,st)]={builder:b,site:st,address:addr};
+    await shareMemberSite(b,st,addr,!!d.plan,false);
+  },'Site saved');
+  if(!ok){if(btn){btn.disabled=false;btn.textContent='Save site';}return;}
+  var fromTool=e.fromTool,plan=d.plan;
+  popSheet();
+  if(fromTool&&typeof postToTool==='function')postToTool({type:'SITE_ADDED',builder:b,site:st});
+  if(plan&&canUploadPlans())App.uploadMap(b,st);
+  changed();
 };
 
 /* ───────────────────────── what a solo workspace shows ───────────────────────── */
@@ -127,7 +156,7 @@ SCREENS.more=function(){
     +(feature('invoices')?row('Invoices','App.invoices()',pl(D.invoices.length,'saved invoice')):'')
     +(feature('flags')?row('Flags','App.flags()',pl(openFlags().length,'open flag')):'')
     +(feature('logbook')?row('My driving log','App.logbook()','Every workday\'s drive, for taxes'):'')
-    +(UNION?row('Request a site','App.requestSite()','A builder or site missing from the list'):'')
+    +row('Add a site','App.addMySite()','A builder or site you work at that isn\'t on the list')
     +row('Download my records','App.backup()','Everything in your workspace, as one file')
     +(MY_COMPANIES.length>1?MY_COMPANIES.filter(function(c){return c.id!==COMPANY.id;}).map(function(c){return row('Switch to '+h(c.company.name||c.id),'App.switchCompany(\''+h(c.id)+'\')','');}).join(''):'')
     +(CURRENT_USER.platform?row('Free members','App.unionAdmin()','Invite links, members, the shared directory'):'')
@@ -153,9 +182,10 @@ SHEETS.newMenu=function(e){
   var v=_newMenu(e);if(!isSolo())return v;
   var keep=[];
   if(feature('workorders'))keep.push(['wo','Work order','Pick the builder and site from the list','App.pop();openNewWO()']);
+  if(canUploadPlans())keep.push(['upload','Site plan','Upload a plan for one of your sites','App.pop();App.uploadMap()']);
   if(feature('measure'))keep.push(['measure','Measure sheet','Take measurements and save a master','App.pop();openToolCore(\'measure\',\'Measure sheet\')']);
   if(feature('invoices'))keep.push(['invoice','Invoice','Bill the work orders you\'ve finished','App.pop();App.openInvoice()']);
-  if(UNION)keep.push(['map','Request a site','A builder or site missing from the list','App.pop();App.requestSite()']);
+  keep.push(['map','Add a site','A builder or site that isn\'t on the list','App.pop();App.addMySite()']);
   return {title:'New',plain:true,body:'<div class="menu">'+keep.map(function(i){return '<button onclick="'+i[3]+'"><i>'+svg(i[0])+'</i><div>'+i[1]+'<span>'+i[2]+'</span></div></button>';}).join('')+'</div>'};
 };
 
@@ -221,18 +251,27 @@ async function uaLoad(){
   var u=UA.union,base='unions/'+u;
   var r=await Promise.all([
     getSafe(FS.collection('invites').where('union','==',u).get(),'invites'),
-    getSafe(FS.collection(base+'/requests').where('status','==','pending').get(),'requests'),
+    getSafe(FS.collection(base+'/member_sites').get(),'member sites'),
     getSafe(FS.doc(base+'/meta/lists').get(),'lists'),
     getSafe(FS.doc(base+'/meta/prices').get(),'prices'),
     getSafe(FS.collection(base+'/site_info').get(),'site info'),
     api('unionMembers',{union:u}).catch(function(e){return {members:[],error:e.message};})
   ]);
   UA.invites=r[0]?r[0].docs.map(function(d){return Object.assign({code:d.id},d.data());}).sort(function(a,b){return String(b.createdAt).localeCompare(String(a.createdAt));}):[];
-  UA.requests=r[1]?r[1].docs.map(function(d){return Object.assign({id:d.id},d.data());}).sort(function(a,b){return String(a.at).localeCompare(String(b.at));}):[];
+  UA.msites=r[1]?r[1].docs.map(function(d){return Object.assign({id:d.id},d.data());}):[];
+  UA.requests=groupMemberSites(UA.msites);
   var L=r[2]&&r[2].exists?r[2].data():{};
   var RG=await getSafe(FS.doc(base+'/meta/builder_registry').get(),'registry');
   UA.dir={builders:L.builders||[],sites:L.sites||[],registry:RG&&RG.exists?RG.data():{builders:[],sites:{}},prices:!!(r[3]&&r[3].exists),pricesDate:r[3]&&r[3].exists?(r[3].data().effectiveDate||''):'',addresses:r[4]?r[4].size:0};
   UA.members=r[5].members||[];UA.membersErr=r[5].error||'';
+}
+// Members' own sites, one row per builder and site however many members added it.
+function groupMemberSites(list){
+  var by={};
+  list.forEach(function(x){var k=lc(x.builder)+'|'+lc(x.site);var g=by[k]=by[k]||{key:k,builder:x.builder,site:x.site,ids:[],names:[],addresses:[],plans:0,status:x.status||'',at:x.at};
+    g.ids.push(x.id);if(g.names.indexOf(x.name)<0)g.names.push(x.name);if(x.address&&g.addresses.indexOf(x.address)<0)g.addresses.push(x.address);if(x.hasPlan)g.plans++;
+    if(!x.status)g.status='';if(String(x.at)>String(g.at))g.at=x.at;});
+  return Object.values(by).filter(function(g){return !g.status;}).sort(function(a,b){return b.names.length-a.names.length||String(b.at).localeCompare(String(a.at));});
 }
 function inviteLink(code){return location.origin+location.pathname+'#join='+code;}
 function seenRecently(m){return m.lastSeen&&Date.now()-new Date(m.lastSeen).getTime()<30*24*3600*1000;}
@@ -242,7 +281,7 @@ SHEETS.unionAdmin=function(e){
     +'<label class="field">Short id (lowercase, no spaces)<input id="uaId" placeholder="e.g. local30" pattern="[a-z0-9][a-z0-9_-]{1,39}"></label></div>',
     foot:'<button class="btn" onclick="App.uaCreateUnion()">Set up</button>'};
   var un=UA.unions.find(function(x){return x.id===UA.union;})||UA.unions[0];
-  var tabs=[['members','Members'],['invites','Invite links'],['directory','Directory'],['requests','Requests'+(UA.requests.length?' ('+UA.requests.length+')':'')]];
+  var tabs=[['members','Members'],['invites','Invite links'],['directory','Directory'],['requests','Members\' sites'+(UA.requests.length?' ('+UA.requests.length+')':'')]];
   var body='<div class="sec"><div class="strip">'+tabs.map(function(t){return '<button class="btn '+(UA.tab===t[0]?'':'ghost ')+'mini" onclick="App.uaTab(\''+t[0]+'\')">'+h(t[1])+'</button>';}).join('')+'</div></div>';
   if(UA.tab==='members'){
     var ms=UA.members||[],act=ms.filter(seenRecently).length;
@@ -267,7 +306,7 @@ SHEETS.unionAdmin=function(e){
   }
   if(UA.tab==='directory'){
     var d=UA.dir||{builders:[],sites:[]};
-    body+='<div class="sec"><p class="s">Every free member picks builders and sites from this list, and uses this price book. A work order for a site that isn\'t here still saves, and the site shows up under Requests.</p>'
+    body+='<div class="sec"><p class="s">Every free member picks builders and sites from this list, and uses this price book. Members can add their own sites too; those show up under Members\' sites for you to add here.</p>'
       +'<div class="card"><div class="stat"><div>Builders<span>'+h(d.builders.slice(0,6).join(', ')+(d.builders.length>6?'…':''))+'</span></div><b>'+d.builders.length+'</b></div>'
       +'<div class="stat"><div>Sites<span>'+h(d.sites.slice(0,6).join(', ')+(d.sites.length>6?'…':''))+'</span></div><b>'+d.sites.length+'</b></div>'
       +'<div class="stat"><div>Site addresses<span>For members\' driving logs</span></div><b>'+d.addresses+'</b></div>'
@@ -281,10 +320,12 @@ SHEETS.unionAdmin=function(e){
       +'<button class="btn" onclick="App.uaSaveLists()">Save the list</button></div>';
   }
   if(UA.tab==='requests'){
-    body+='<div class="sec">'+(UA.requests.length?'<div class="card">'+UA.requests.map(function(r){
-      return '<div class="lrow"><div class="lmain"><span class="top"><b>'+h(r.site)+'</b><span class="s">'+h(r.builder)+'</span></span><span class="s">'+h(r.name)+' · '+h(fmtDate(r.at))+(r.auto?' · from a work order':'')+'</span>'+(r.address?'<span class="s">'+h(r.address)+'</span>':'')+(r.note?'<span class="s">'+h(r.note)+'</span>':'')+'</div>'
-        +'<button class="btn mini" onclick="App.uaAnswer(\''+h(r.id)+'\',true)">Add</button><button class="btn ghost mini" onclick="App.uaAnswer(\''+h(r.id)+'\',false)">Decline</button></div>';
-    }).join('')+'</div>':'<p class="empty">No requests waiting.</p>')+'</div>';
+    body+='<div class="sec"><p class="s">Sites members added for themselves that aren\'t in the directory. You see the name and address only; their plans and work stay in their workspace.</p>'
+      +(UA.requests.length?'<div class="card">'+UA.requests.map(function(g){
+      return '<div class="lrow"><div class="lmain"><span class="top"><b>'+h(g.site)+'</b><span class="s">'+h(g.builder)+'</span>'+(g.names.length>1?'<span class="pill info">'+g.names.length+' members</span>':'')+'</span>'
+        +'<span class="s">'+h(g.names.join(', '))+' · '+h(fmtDate(g.at))+'</span>'+(g.addresses.length?'<span class="s">'+h(g.addresses.join(' / '))+'</span>':'')+'</div>'
+        +'<button class="btn mini" onclick="App.uaAnswer(\''+h(g.key)+'\',true)">Add to directory</button><button class="btn ghost mini" onclick="App.uaAnswer(\''+h(g.key)+'\',false)">Not now</button></div>';
+    }).join('')+'</div>':'<p class="empty">Nothing new from members.</p>')+'</div>';
   }
   return {title:'Free members',sub:un.name||un.id,body:body};
 };
@@ -370,21 +411,18 @@ App.uaCopyPrices=async function(){
   if(!yes)return;
   if(await save(function(){return FS.doc('unions/'+UA.union+'/meta/prices').set(JSON.parse(JSON.stringify(S.prices)));},'Price book copied')){await uaLoad();rerender();}
 };
-App.uaAnswer=async function(id,add){
-  var r=UA.requests.find(function(x){return x.id===id;});if(!r)return;
+App.uaAnswer=async function(key,add){
+  var g=UA.requests.find(function(x){return x.key===key;});if(!g)return;
   var ok=await save(async function(){
     if(add){
       var base='unions/'+UA.union+'/meta/';
       var cur=await FS.doc(base+'lists').get(),L=cur.exists?cur.data():{builders:[],sites:[]};
       var rg=await FS.doc(base+'builder_registry').get(),reg=rg.exists?rg.data():{builders:[],sites:{}};
-      var B=uniqSorted((L.builders||[]).concat([r.builder])),S2=uniqSorted((L.sites||[]).concat([r.site]));
-      reg.builders=uniqSorted((reg.builders||[]).concat([r.builder]));reg.sites=reg.sites||{};reg.sites[r.builder]=uniqSorted((reg.sites[r.builder]||[]).concat([r.site]));
-      await uaWriteLists(B,S2,reg);
-      if(r.address)await FS.doc('unions/'+UA.union+'/site_info/'+siteKey(r.builder,r.site).replace(/\//g,'_')).set({builder:r.builder,site:r.site,address:r.address,updatedAt:new Date().toISOString()},{merge:true});
+      var addR={builders:[g.builder],sites:{}};addR.sites[g.builder]=[g.site];
+      await uaWriteLists(uniqSorted((L.builders||[]).concat([g.builder])),uniqSorted((L.sites||[]).concat([g.site])),mergeRegistry(reg,addR));
+      if(g.addresses.length)await FS.doc('unions/'+UA.union+'/site_info/'+siteKey(g.builder,g.site).replace(/\//g,'_')).set({builder:g.builder,site:g.site,address:g.addresses[0],updatedAt:new Date().toISOString()},{merge:true});
     }
-    // close every waiting request for the same site, not just this one
-    var same=UA.requests.filter(function(x){return lc(x.builder)===lc(r.builder)&&lc(x.site)===lc(r.site);});
-    var b=FS.batch();same.forEach(function(x){b.update(FS.doc('unions/'+UA.union+'/requests/'+x.id),{status:add?'added':'declined',answeredAt:new Date().toISOString()});});await b.commit();
-  },add?'Added '+r.site:'Declined');
+    var b=FS.batch();g.ids.forEach(function(id){b.update(FS.doc('unions/'+UA.union+'/member_sites/'+id),{status:add?'added':'hidden',answeredAt:new Date().toISOString()});});await b.commit();
+  },add?'Added '+g.site+' to the directory':'Hidden');
   if(ok){await uaLoad();rerender();}
 };

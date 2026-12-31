@@ -190,7 +190,7 @@ async function nextNumber(tok, b) {
 }
 
 /* ───────────── free member workspaces ───────────── */
-const SOLO_FEATURES = { workorders: true, invoices: true, logbook: true, flags: true, measure: false, siteplans: false, ai: false };
+const SOLO_FEATURES = { workorders: true, invoices: true, logbook: true, flags: true, measure: false, siteplans: true, ai: false };
 const CODE = /^[A-Za-z0-9_-]{16,64}$/;
 
 async function optionalCaller(req) {

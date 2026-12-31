@@ -15,8 +15,8 @@ service cloud.firestore {
     function OWNED() { return ['saved_workorder', 'pending_lots', 'invoices']; }
     function ADMIN_ONLY() { return ['site_maps', 'site_docs', 'model_masters', 'site_info']; }
     function GUARDED() { return ['saved_workorder', 'pending_lots', 'invoices', 'site_maps', 'site_docs', 'model_masters', 'site_info']; }
-    function PRIVATE() { return ['members', 'ai_usage', 'logbook', 'geo_cache', 'dist_cache']; }
-    function LOCKED() { return ['members', 'staff', 'meta', 'activity_log', 'pending_review', 'ai_usage', 'logbook', 'geo_cache', 'dist_cache',
+    function PRIVATE() { return ['members', 'ai_usage', 'logbook', 'geo_cache', 'dist_cache', 'credentials']; }
+    function LOCKED() { return ['members', 'staff', 'meta', 'activity_log', 'pending_review', 'ai_usage', 'logbook', 'geo_cache', 'dist_cache', 'credentials',
       'saved_workorder', 'pending_lots', 'invoices', 'site_maps', 'site_docs', 'model_masters', 'site_info']; }
     function myName(cid) { return get(memberDoc(cid)).data.username; }
     // A record belongs to the person it's filed under (installerUser), or for older records to whoever saved it (_owner).
@@ -99,6 +99,11 @@ service cloud.firestore {
         }
       }
 
+      // Tickets and permits: the person and their company's admins only. Never shown to other staff.
+      match /credentials/{uid} {
+        allow read, write: if isMember(cid) && (request.auth.uid == uid || isAdmin(cid));
+      }
+
       match /ai_usage/{docId} {
         allow read: if isAdmin(cid) || platform();
         allow write: if false;
@@ -117,6 +122,13 @@ service cloud.firestore {
     // A union: the shared directory for its free members (builders, sites, site addresses, price book).
     // Platform admins run it for now. Members read it and can ask for a missing site.
     function unionMemberDoc(u) { return /databases/$(database)/documents/unions/$(u)/members/$(request.auth.uid); }
+    function memberSiteOk() {
+      let d = request.resource.data;
+      return d.uid == request.auth.uid
+        && d.keys().hasOnly(['uid', 'cid', 'name', 'builder', 'site', 'address', 'hasPlan', 'at', 'auto', 'status', 'answeredAt'])
+        && d.builder is string && d.builder.size() <= 120 && d.site is string && d.site.size() <= 120
+        && d.get('address', '') is string && d.get('address', '').size() <= 200;
+    }
     function unionMember(u) {
       return signedIn() && exists(unionMemberDoc(u)) && get(unionMemberDoc(u)).data.active == true;
     }
@@ -130,16 +142,15 @@ service cloud.firestore {
         allow write: if false;
       }
 
-      // "Request a site": a member asks, a platform admin adds it or declines.
-      match /requests/{rid} {
+      // Sites members added for themselves: builder, site name and address only (never plans or work).
+      // A platform admin sees them and can add them to the directory; the member can't mark that.
+      match /member_sites/{id} {
         allow read: if platform() || (unionMember(u) && resource.data.uid == request.auth.uid);
-        allow create: if unionMember(u)
-          && request.resource.data.uid == request.auth.uid
-          && request.resource.data.status == 'pending'
-          && request.resource.data.keys().hasOnly(['uid', 'cid', 'name', 'builder', 'site', 'address', 'note', 'status', 'at', 'auto'])
-          && request.resource.data.builder is string && request.resource.data.builder.size() <= 120
-          && request.resource.data.site is string && request.resource.data.site.size() <= 120;
-        allow update, delete: if platform();
+        allow create: if unionMember(u) && memberSiteOk() && !('status' in request.resource.data);
+        allow update: if platform() || (unionMember(u) && resource.data.uid == request.auth.uid && memberSiteOk()
+          && request.resource.data.get('status', '') == resource.data.get('status', '')
+          && request.resource.data.get('answeredAt', '') == resource.data.get('answeredAt', ''));
+        allow delete: if platform() || (unionMember(u) && resource.data.uid == request.auth.uid);
       }
 
       // meta/lists, meta/prices, site_info/{siteKey}

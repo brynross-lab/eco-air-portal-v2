@@ -196,6 +196,14 @@ textarea{resize:vertical;min-height:48px}
 <script>
 window.__portalCapture=false;
 window._ecoDB=null;
+var ADD_SITE_OPT='+ Add a new site';
+function _checkAddSite(el){
+  if(!window._addSiteOpt||String(el.value).trim()!==ADD_SITE_OPT)return false;
+  var other=el.id==='fb'?document.getElementById('fp'):document.getElementById('fb');
+  el.value='';
+  try{window.parent.postMessage({__portalMsg:true,type:'ADD_SITE',builder:el.id==='fp'&&other?other.value:''},'*');}catch(x){}
+  return true;
+}
 window.addEventListener('message',function(e){
   if(!e.data||!e.data.__portalMsg)return;
   if(e.data.type==='PORTAL_DATA'){
@@ -229,9 +237,12 @@ window.addEventListener('message',function(e){
     }
     if(e.data.builders){['blist'].forEach(function(id){var el=document.getElementById(id);if(el)el.innerHTML=e.data.builders.map(function(b){return '<option value="'+String(b).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;')+'">';}).join('');});}
     if(e.data.sites){['slist'].forEach(function(id){var el=document.getElementById(id);if(el)el.innerHTML=e.data.sites.map(function(s){return '<option value="'+String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;')+'">';}).join('');});}
+    // Free member workspaces: "+ Add a new site" at the bottom of both lists opens the portal's Add a site form.
+    if(e.data.allowAddSite){window._addSiteOpt=true;['blist','slist'].forEach(function(id){var el=document.getElementById(id);if(el&&el.innerHTML.indexOf(ADD_SITE_OPT)<0)el.innerHTML+='<option value="'+ADD_SITE_OPT+'">';});}
     if(e.data.prices) applyPrices(e.data.prices);
     if(e.data.brand&&e.data.brand.name) BRAND_NAME=e.data.brand.name.toUpperCase();
   }
+  if(e.data.type==='SITE_ADDED'){var b=document.getElementById('fb'),p=document.getElementById('fp');if(b)b.value=e.data.builder||'';if(p)p.value=e.data.site||'';if(typeof calc==='function')calc();return;}
   if(e.data.type==='GET_FORM_DATA'){
     var out={};
     document.querySelectorAll('input[id],select[id],textarea[id]').forEach(function(el){if(el.id)out[el.id]=(el.type==='checkbox')?el.checked:el.value;});
@@ -390,10 +401,10 @@ function toggleBranding(){
         </div>
       </div>
       <div class="fr">
-        <div class="fg"><label>Builder</label><input id="fb" list="blist" placeholder="Builder" oninput="calc()">
+        <div class="fg"><label>Builder</label><input id="fb" list="blist" placeholder="Builder" oninput="if(!_checkAddSite(this))calc()">
           <datalist id="blist"></datalist>
         </div>
-        <div class="fg"><label>Project / Site</label><input id="fp" list="slist" placeholder="Site" oninput="calc()">
+        <div class="fg"><label>Project / Site</label><input id="fp" list="slist" placeholder="Site" oninput="if(!_checkAddSite(this))calc()">
           <datalist id="slist"></datalist>
         </div>
       </div>

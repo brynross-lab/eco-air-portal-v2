@@ -355,7 +355,7 @@ function portalMessage(e){
     var payload={type:'PORTAL_DATA',
       clients:D.clients.map(function(c){return {id:c.id,name:c.name,phone:c.phone,email:c.email,address:c.address,city:c.city,province:c.province,postal:c.postal,company:c.company};}),
       jobs:D.jobs.map(function(j){return {id:j.id,title:j.title,clientId:j.clientId,clientName:j.clientName,stage:j.stage,estimateValue:j.estimateValue};}),
-      builders:[],sites:[],fbconfig:null,prices:S.prices||null};
+      builders:[],sites:[],fbconfig:null,prices:S.prices||null,allowAddSite:typeof isSolo==='function'&&isSolo()};
     postToTool(payload);
     var bs=new Set(),ss=new Set();
     (D.lists.builders||[]).forEach(function(b){if(b)bs.add(b);});(D.lists.sites||[]).forEach(function(s){if(s)ss.add(s);});
@@ -368,6 +368,7 @@ function portalMessage(e){
     return;
   }
   if(m.type==='TOOL_DIRTY'){_toolDirty=true;return;}
+  if(m.type==='ADD_SITE'){if(typeof App.addMySite==='function')App.addMySite({builder:m.builder||'',fromTool:true});return;}
   if(m.type==='FORM_DATA'){_pendingFormData=m.data;postToTool({type:'CAPTURE_PDF'});return;}
   if(m.type==='INVOICE_SAVED'&&m.record){autoRegisterStaff(m.record);addInvoiceToCalendars(m.record);return;}
   if(m.type==='MASTER_SAVED'){return;}

@@ -63,6 +63,7 @@ App.start = async function(){
   clearSession();   // the old username session is no longer used
   AUTH.onAuthStateChanged(function(u){
     if(u&&idleTooLong()){AUTH.signOut();return;}
+    if(typeof joinCode==='function'&&joinCode())return showJoin(u||null);   // opened from a free-member invite link
     if(u)enterAs(u);else showLogin();
   });
   ['click','keydown','touchstart'].forEach(function(ev){document.addEventListener(ev,markActive,{passive:true});});
@@ -205,6 +206,7 @@ var CAIRN_BRAND={id:'',name:'Cairn',logoUrl:'',color:'#2F3D44',dark:'#1F2A30',ca
 function shade(hex,f){var n=parseInt(hex.slice(1),16),r=n>>16,g=n>>8&255,b=n&255;var m=function(c){return Math.max(0,Math.min(255,Math.round(c*f)));};return '#'+[m(r),m(g),m(b)].map(function(c){return c.toString(16).padStart(2,'0');}).join('');}
 function brandOf(co){
   if(!co)return CAIRN_BRAND;
+  if(co.kind==='solo')return Object.assign({},CAIRN_BRAND,{id:co.id});   // free member workspaces look like Cairn
   var eco=co.id==='ecoair',ok=/^#[0-9a-f]{6}$/i.test(co.color||'');
   var color=ok?co.color:(eco?'#1b5e38':CAIRN_BRAND.color);
   return {id:co.id,name:co.name||co.id,logoUrl:co.logoUrl||(eco?'eco-air-logo.png':''),color:color,

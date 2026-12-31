@@ -360,3 +360,7 @@ body.on-map .fab{display:none}
 .co-logo .wm svg{flex:none}
 .brand-prev{display:flex;align-items:center;justify-content:center;border-radius:12px;padding:18px;min-height:90px}
 .linkbtn{background:none;border:0;color:var(--accent);font:inherit;text-decoration:underline;cursor:pointer;padding:0}
+.powered-in{text-align:center;color:var(--muted,#6b7280);font-size:12px;margin:18px 0 6px}
+.boot .login-card{max-width:420px;width:100%}
+.join-card,.join-card h1,.join-card label,.join-card span{color:var(--ink,#1c2326)}
+.join-card a{color:var(--accent);text-decoration:underline}

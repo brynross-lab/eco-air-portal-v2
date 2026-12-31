@@ -7,6 +7,12 @@
  *   invite         { cid, email, name, roles, type, username? } company admins
  *   update         { cid, uid, roles?, type?, name?, active?, signOut? }  company admins
  *   nextNumber     { cid, kind: 'invoice' | 'job' }             any active member
+ *   claimInvite    { code, name, email?, password? }            no sign-in needed for a new account
+ *   unionMembers   { union }                                    platform admins only
+ *
+ * Free member workspaces ("solo"): a union member opens an invite link (invites/{code}) and gets
+ * their own one-person workspace, companies/{s-…} with kind "solo", inside that union. The union's
+ * shared directory (builders, sites, site addresses, price book) lives under unions/{union}.
  *
  * "ensure" lets a platform admin (an email in PLATFORM_ADMINS) get an account the first time:
  * it creates the account with no password, then the sign-in page sends the set-password email.
@@ -105,6 +111,7 @@ async function invite(tok, b) {
   await F.requireCompanyAdmin(tok, cid);
   const co = await F.db().doc(`companies/${cid}`).get();
   if (!co.exists) throw F.httpError(404, 'That company does not exist.');
+  if (co.data().kind === 'solo' && !F.isPlatform(tok)) throw F.httpError(403, 'A free member workspace is for one person only.');
   const email = cleanEmail(b.email), name = cleanName(b.name), roles = cleanRoles(b.roles), type = cleanType(b.type);
   const u = await userFor(email, name);
   const existing = await F.member(cid, u.uid);
@@ -182,14 +189,110 @@ async function nextNumber(tok, b) {
   throw F.httpError(400, 'Unknown number kind.');
 }
 
+/* ───────────── free member workspaces ───────────── */
+const SOLO_FEATURES = { workorders: true, invoices: true, logbook: true, flags: true, measure: false, siteplans: false, ai: false };
+const CODE = /^[A-Za-z0-9_-]{16,64}$/;
+
+async function optionalCaller(req) {
+  if (!/^Bearer\s+\S{20,}/i.test(String(req.headers.authorization || ''))) return null;
+  return F.caller(req);
+}
+
+// Use up one place on the invite, or say why it can't be used.
+async function takeInvite(code) {
+  const ref = F.db().doc(`invites/${code}`);
+  return F.db().runTransaction(async tx => {
+    const d = await tx.get(ref);
+    if (!d.exists) throw F.httpError(404, 'That invite link is not valid. Ask for a new one.');
+    const inv = d.data();
+    if (inv.active === false) throw F.httpError(410, 'That invite link has been switched off. Ask for a new one.');
+    if (inv.expiresAt && new Date(inv.expiresAt).getTime() < Date.now()) throw F.httpError(410, 'That invite link has expired. Ask for a new one.');
+    const max = parseInt(inv.maxUses, 10) || 1, used = parseInt(inv.uses, 10) || 0;
+    if (used >= max) throw F.httpError(410, 'That invite link has already been used. Ask for a new one.');
+    tx.update(ref, { uses: used + 1, lastUsedAt: new Date().toISOString() });
+    return inv;
+  });
+}
+async function giveBackInvite(code) {
+  await F.db().doc(`invites/${code}`).update({ uses: F.admin.firestore.FieldValue.increment(-1) }).catch(() => {});
+}
+
+async function claimInvite(req, b) {
+  const code = String(b.code || '');
+  if (!CODE.test(code)) throw F.httpError(400, 'That invite link is not valid.');
+  const name = cleanName(b.name);
+  if (b.agreed !== true) throw F.httpError(400, 'Agree to the terms of use and privacy policy first.');
+  const tok = await optionalCaller(req);
+  let email = null, password = null;
+  if (!tok) {
+    email = cleanEmail(b.email);
+    password = String(b.password || '');
+    if (password.length < 8 || password.length > 128) throw F.httpError(400, 'Pick a password of at least 8 characters.');
+    // An email that already has an account must sign in first, so nobody can claim someone else's account.
+    const there = await F.auth().getUserByEmail(email).catch(e => { if (e.code === 'auth/user-not-found') return null; throw e; });
+    if (there) throw F.httpError(409, 'There is already an account for that email. Sign in first, then open the invite link again.');
+  }
+  // Already in this union with a workspace? Just send them there.
+  const peek = await F.db().doc(`invites/${code}`).get();
+  if (!peek.exists) throw F.httpError(404, 'That invite link is not valid. Ask for a new one.');
+  const union = String(peek.data().union || '');
+  if (!F.checkCid(union)) throw F.httpError(500, 'That invite has no union.');
+  if (tok) {
+    const had = await F.db().doc(`unions/${union}/members/${tok.uid}`).get();
+    if (had.exists && had.data().cid) return { ok: true, cid: had.data().cid, existing: true };
+  }
+  const inv = await takeInvite(code);
+  let u;
+  try {
+    u = tok ? await F.auth().getUser(tok.uid) : await F.auth().createUser({ email, password, displayName: name });
+  } catch (e) {
+    await giveBackInvite(code);
+    if (e.code === 'auth/email-already-exists') throw F.httpError(409, 'There is already an account for that email. Sign in first, then open the invite link again.');
+    if (e.code === 'auth/invalid-password') throw F.httpError(400, 'Pick a password of at least 8 characters.');
+    throw e;
+  }
+  email = u.email;
+  const cid = 's-' + require('crypto').randomBytes(6).toString('hex');
+  const username = await pickUsername(cid, name, u.uid);
+  const now = new Date().toISOString();
+  const m = { uid: u.uid, email, name, username, roles: ['admin', 'installer'], type: 'employee', active: true, invitedBy: inv.createdBy || '', invitedAt: now, updatedAt: now };
+  const batch = F.db().batch();
+  batch.set(F.db().doc(`companies/${cid}`), {
+    name, kind: 'solo', plan: 'free', union, owner: u.uid, features: Object.assign({}, SOLO_FEATURES),
+    createdAt: F.admin.firestore.FieldValue.serverTimestamp(), invite: code
+  });
+  batch.set(F.db().doc(`companies/${cid}/members/${u.uid}`), m);
+  batch.set(F.db().doc(`companies/${cid}/staff/${username}`), staffRecord(m), { merge: true });
+  batch.set(F.db().doc(`users/${u.uid}`), { email, name, companies: F.admin.firestore.FieldValue.arrayUnion(cid), unions: F.admin.firestore.FieldValue.arrayUnion(union) }, { merge: true });
+  batch.set(F.db().doc(`unions/${union}/members/${u.uid}`), { uid: u.uid, name, email, cid, active: true, joinedAt: now, agreedAt: now, invite: code, inviteNote: inv.note || '' });
+  await batch.commit();
+  return { ok: true, cid, email, isNew: !tok };
+}
+
+// The union's member list, with when each person last used the app.
+async function unionMembers(tok, b) {
+  if (!F.isPlatform(tok)) throw F.httpError(403, 'Only a platform admin can see this.');
+  const union = F.checkCid(b.union);
+  const snap = await F.db().collection(`unions/${union}/members`).get();
+  const rows = snap.docs.map(d => d.data());
+  const seen = {};
+  for (let i = 0; i < rows.length; i += 100) {
+    const r = await F.auth().getUsers(rows.slice(i, i + 100).map(x => ({ uid: x.uid })));
+    r.users.forEach(x => { seen[x.uid] = x.metadata.lastRefreshTime || x.metadata.lastSignInTime || null; });
+  }
+  return { ok: true, members: rows.map(x => ({ uid: x.uid, name: x.name, email: x.email, cid: x.cid, active: x.active !== false, joinedAt: x.joinedAt, lastSeen: seen[x.uid] ? new Date(seen[x.uid]).toISOString() : null })) };
+}
+
 module.exports = F.wrap(async (req, res) => {
   if (req.method !== 'POST') return F.send(res, 405, { ok: false, error: 'Use POST.' });
   const b = F.body(req);
   if (b.action === 'ensure') return F.send(res, 200, await ensure(b));
+  if (b.action === 'claimInvite') return F.send(res, 200, await claimInvite(req, b));
   const tok = await F.caller(req);
   if (b.action === 'createCompany') return F.send(res, 200, await createCompany(tok, b));
   if (b.action === 'invite') return F.send(res, 200, await invite(tok, b));
   if (b.action === 'update') return F.send(res, 200, await update(tok, b));
   if (b.action === 'nextNumber') return F.send(res, 200, await nextNumber(tok, b));
+  if (b.action === 'unionMembers') return F.send(res, 200, await unionMembers(tok, b));
   F.send(res, 400, { ok: false, error: 'Unknown action.' });
 });

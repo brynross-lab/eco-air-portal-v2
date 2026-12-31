@@ -37,7 +37,8 @@ service cloud.firestore {
     // The company's own record: name and branding.
     match /companies/{cid} {
       allow read: if isMember(cid) || platform();
-      allow update: if isAdmin(cid)
+      // Free member workspaces (kind "solo") keep the platform's look and their switches: set by the server only.
+      allow update: if isAdmin(cid) && resource.data.get('kind', 'company') != 'solo'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'color', 'logoUrl', 'address', 'hst', 'legalName', 'aiDailyCap', 'aiDailyCapAdmin']);
       allow create, delete: if false;
 
@@ -111,6 +112,46 @@ service cloud.firestore {
         allow update: if isMember(cid) && !(coll in LOCKED()) && (isAdmin(cid) || !trashing());
         allow delete: if !(coll in LOCKED()) && (isAdmin(cid) || (coll == 'assignments' && isMember(cid)));
       }
+    }
+
+    // A union: the shared directory for its free members (builders, sites, site addresses, price book).
+    // Platform admins run it for now. Members read it and can ask for a missing site.
+    function unionMemberDoc(u) { return /databases/$(database)/documents/unions/$(u)/members/$(request.auth.uid); }
+    function unionMember(u) {
+      return signedIn() && exists(unionMemberDoc(u)) && get(unionMemberDoc(u)).data.active == true;
+    }
+    match /unions/{u} {
+      allow read: if platform() || unionMember(u);
+      allow write: if platform();
+
+      // The member roster. Written by the server when someone joins.
+      match /members/{uid} {
+        allow read: if platform() || (signedIn() && request.auth.uid == uid);
+        allow write: if false;
+      }
+
+      // "Request a site": a member asks, a platform admin adds it or declines.
+      match /requests/{rid} {
+        allow read: if platform() || (unionMember(u) && resource.data.uid == request.auth.uid);
+        allow create: if unionMember(u)
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.status == 'pending'
+          && request.resource.data.keys().hasOnly(['uid', 'cid', 'name', 'builder', 'site', 'address', 'note', 'status', 'at', 'auto'])
+          && request.resource.data.builder is string && request.resource.data.builder.size() <= 120
+          && request.resource.data.site is string && request.resource.data.site.size() <= 120;
+        allow update, delete: if platform();
+      }
+
+      // meta/lists, meta/prices, site_info/{siteKey}
+      match /{coll}/{docId} {
+        allow read: if platform() || unionMember(u);
+        allow write: if platform();
+      }
+    }
+
+    // Invite links for free members. Platform admins make and switch them off; the server uses them.
+    match /invites/{code} {
+      allow read, write: if platform();
     }
 
     // Anything not listed above, including the old top-level collections, is closed.

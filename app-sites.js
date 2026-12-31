@@ -120,11 +120,11 @@ function sitesRoot(idx){
   var sites=Object.values(idx);
   var active=sites.filter(function(s){return s.maps.some(function(m){return !m._closed;});});
   var match=function(s){return !q||lc(s.builder).indexOf(q)>=0||lc(s.site).indexOf(q)>=0;};
-  var html='<div class="hd"><h1>Sites</h1>'+(isAdm()?'<button class="btn ghost mini" onclick="App.uploadMap()">Upload site map</button>':'')+'</div>'
+  var html='<div class="hd"><h1>Sites</h1>'+(canUploadPlans()?'<button class="btn ghost mini" onclick="App.uploadMap()">Upload site map</button>':'')+'</div>'
     +'<div style="margin-top:14px"><input type="search" placeholder="Search builders or sites" aria-label="Search sites" value="'+h(SV.q)+'" oninput="App.siteSearch(this.value)"></div>'
     +'<div style="margin-top:10px">'+searchBar()+'</div>';
   var act=active.filter(match);
-  html+='<div class="blk"><h2>Active sites</h2><div class="card">'+(act.length?act.map(siteRow).join(''):'<p class="empty">'+(q?'No active sites match.':'No site maps yet.'+(isAdm()?' Upload one to start tracking lots.':''))+'</p>')+'</div></div>';
+  html+='<div class="blk"><h2>Active sites</h2><div class="card">'+(act.length?act.map(siteRow).join(''):'<p class="empty">'+(q?'No active sites match.':'No site maps yet.'+(canUploadPlans()?' Upload one to start tracking lots.':''))+'</p>')+'</div></div>';
   var builders=buildersFrom(idx).filter(function(b){return !q||lc(b.name).indexOf(q)>=0||b.sites.some(match);});
   html+='<div class="blk"><h2>All builders</h2><div class="card">'+(builders.length?builders.map(function(b){
     var ready=b.sites.reduce(function(s,x){return s+siteReady(x).length;},0);
@@ -148,7 +148,7 @@ function builderScreen(name,idx){
   if(!b)return html+'<div class="blk"><p class="empty">No sites for this builder.</p></div>';
   var sites=b.sites.slice().sort(function(x,y){var ax=x.maps.some(function(m){return !m._closed;})?0:1,ay=y.maps.some(function(m){return !m._closed;})?0:1;return ax-ay||x.site.localeCompare(y.site);});
   return html+'<p class="muted">'+pl(sites.length,'site')+'</p><div class="blk"><div class="card">'+sites.map(siteRow).join('')+'</div></div>'
-    +(isAdm()?'<div class="blk"><button class="btn ghost wide" onclick="App.uploadMap(R('+reg(name)+'))">Upload a site map for '+h(name)+'</button></div>':'');
+    +(canUploadPlans()?'<div class="blk"><button class="btn ghost wide" onclick="App.uploadMap(R('+reg(name)+'))">Upload a site map for '+h(name)+'</button></div>':'');
 }
 App.siteSearch=function(v){SV.q=v;renderScreen();var i=document.querySelector('#screen input[type=search]');if(i){i.focus();i.setSelectionRange(v.length,v.length);}};
 App.openBuilder=function(name){NAV.sites.push({builder:name});window.scrollTo(0,0);renderScreen(false);};

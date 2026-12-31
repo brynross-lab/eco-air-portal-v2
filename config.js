@@ -25,6 +25,10 @@ window.EA_CONFIG = {
     measurementId: "G-QFKHW9068T"
   },
 
+  // Free member workspaces: links shown on the join page and in More. Leave '' until they're published.
+  TERMS_URL: '',
+  PRIVACY_URL: '',
+
   // Screens not rebuilt yet (branding, price rates, trash, merging builders) link here.
   LEGACY_PORTAL_URL: ""
 };

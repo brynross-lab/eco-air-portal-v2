@@ -37,6 +37,7 @@ async function isMember(req) {
 async function countUse(cid, uid, m) {
   const co = await F.db().doc(`companies/${cid}`).get();
   const c = co.exists ? co.data() : {};
+  if (c.features && c.features.ai === false) throw F.httpError(403, 'The AI tools aren\'t part of this workspace.');
   const admin = !!(m && (m.roles || []).includes('admin'));
   const num = (v, d) => { const n = parseInt(v, 10); return n > 0 ? n : d; };
   const cap = admin ? num(c.aiDailyCapAdmin, num(process.env.AI_DAILY_CAP_ADMIN, 150)) : num(c.aiDailyCap, num(process.env.AI_DAILY_CAP, 40));

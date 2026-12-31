@@ -422,7 +422,7 @@ body.on-map .fab{display:none}
   background:radial-gradient(closest-side,rgba(201,162,39,.20),rgba(201,162,39,.06) 55%,transparent)}
 .boot .co-logo{position:relative}
 .login .co-logo .wm,.boot .co-logo .wm{font-size:clamp(42px,11vw,64px);letter-spacing:.07em;gap:16px;text-shadow:0 2px 0 rgba(0,0,0,.18),0 12px 32px rgba(0,0,0,.35)}
-.login .co-logo .wm svg,.boot .co-logo .wm svg{width:clamp(58px,15vw,82px);height:auto;filter:drop-shadow(0 6px 10px rgba(0,0,0,.22))}
+.login .co-logo .wm svg,.boot .co-logo .wm svg{width:clamp(58px,15vw,82px);height:auto}
 .boot .co-logo{margin-bottom:10px}
 .login .co-logo img,.boot .co-logo img{filter:drop-shadow(0 10px 24px rgba(0,0,0,.35))}
 .login-tag{color:#D9B95A;font-size:13px;font-weight:700;letter-spacing:.22em;text-transform:uppercase}
